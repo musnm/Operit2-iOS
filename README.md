@@ -1,8 +1,20 @@
 # Operit2 iOS 兼容编译方案
 
-为 **AAswordman/Operit2** 构建能在 **iOS 16.x**（低至 16.0）设备上运行的 IPA。
+为 **AAswordman/Operit2** 构建能在 **iOS 16.x**（低至 16.0）设备上运行的 IPA，并附带可选的增强插件。
 
-上游默认按 `iOS 16.4` 编译，装上后在 16.1.x 设备上**启动即闪退**。本仓库记录了完整的兼容方案、踩坑过程，以及一键编译的工作流，方便上游发新版本时快速重编。
+上游默认按 `iOS 16.4` 编译，装上后在 16.1.x 设备上**启动即闪退**。本仓库记录完整兼容方案、踩坑过程，以及一键编译工作流。
+
+---
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `README.md` | 编译方案与问题分析（本文） |
+| `docs/builds.md` | 产物清单、哈希、已知问题 |
+| `scripts/` | iOS 16 兼容补丁、校验、签名脚本 |
+| `.github/workflows/` | 一键编译工作流 |
+| `plugins/github_connection/` | **GitHub 连接插件**（AI 可直接读写仓库） |
 
 ---
 
@@ -185,16 +197,38 @@ The Operit2 incoming-file App Group is unavailable., null, null)
 ## 八、给上游发新版本时怎么用
 
 1. 取上游新的 commit SHA
-2. 在 `ios-ipa-builder` 的 `build-operit2-final.yml` 里改 `ref`
-3. 触发 workflow，等产物
-4. 校验通过后用巨魔安装
+2. 打开 [Actions](https://github.com/musnm/Operit2-iOS/actions/workflows/build-operit2-ios16.yml) → Run workflow
+3. 填 `source_ref`（新 commit）、`build_number`
+4. 等产物，校验通过后用巨魔安装
 
 如果上游把 `16.4` 改成别的值、或 `c_api.cpp` 路径变动，补丁脚本会**显式报错**（不是静默失败），按提示调整即可。
 
 ---
 
-## 九、已知限制
+## 九、增强插件
+
+### GitHub 连接（`plugins/github_connection/`）
+
+让 AI 直接操作 GitHub：读仓库、提文件、建分支、管 Issue。
+
+移植自 `minis-mod-kit` 的 `15-github-connection`，按 Operit2 v2 插件规范重写为 TypeScript。
+
+**14 个工具**：`whoami`、`list_repos`、`get_repo`、`list_files`、`read_file`、`write_file`、`delete_file`、`list_commits`、`create_branch`、`list_issues`、`create_issue`、`comment_issue`、`search`、`api`
+
+**安全**：令牌存在插件私有配置，不进对话上下文；请求强制发往 `api.github.com`，有 host 白名单。
+
+详见 [`plugins/github_connection/README.md`](plugins/github_connection/README.md)。
+
+---
+
+## 十、已知限制
 
 - **分享扩展跨进程传文件**：必须有真实 App Group 容器。签名注入只是必要条件，能否建立容器还取决于安装方式（巨魔安装时注册）
 - **Linux ARM64 模拟终端**：首次启动需解压 rootfs 初始化，界面显示的配置项在初始化完成前不可用
 - **删除会话残留**：上游删会话时未清理 `data/chat_output_bindings/<chat-id>.json`，遗留文件会导致列表显示已删除会话并报 `Chat does not exist`
+
+---
+
+## 许可
+
+上游 Operit2 遵循其自身许可（GPL-3.0）。本仓库的补丁脚本与插件为独立实现。
