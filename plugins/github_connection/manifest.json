@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.operit.github_connection",
+  "version": "1.0.0",
+  "api_version": "2.0.0",
+  "main": "dist/main.js",
+  "display_name": { "zh": "GitHub 连接", "en": "GitHub Connection" },
+  "description": {
+    "zh": "连接 GitHub 账号：保存 Personal Access Token，让 AI 直接读仓库、提交文件、建分支、管理 Issue。令牌只保存在本机安全存储中。",
+    "en": "Connect a GitHub account: store a personal access token so the AI can read repositories, commit files, create branches and manage issues. The token never leaves local secure storage."
+  },
+  "enabled_by_default": false,
+  "subpackages": [],
+  "resources": []
+}
