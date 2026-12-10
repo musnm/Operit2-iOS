@@ -1,6 +1,6 @@
-# Build output: produced by `tsc` from src/, never committed.
-dist/
+# Build output is committed on purpose: the .toolpkg artifact is produced from
+# this tree, and keeping dist/ means a clone can be packaged without a toolchain.
 node_modules/
 
-# Local packaging artifact.
+# Local packaging artifact (CI regenerates it; do not commit).
 *.toolpkg
