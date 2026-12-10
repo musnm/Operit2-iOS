@@ -31,28 +31,34 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install TypeScript
-        run: npm install --no-save --no-audit --no-fund typescript@5.9.3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
 
-      - name: Compile
-        run: npx tsc
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run check
+
+      - name: Build (compile + inject METADATA)
+        run: npm run build
 
       - name: Verify the package matches the host's contract
         run: |
           node - <<'NODE'
           const fs = require("fs");
+          const path = require("path");
           const fail = (msg) => { console.error("FAIL: " + msg); process.exit(1); };
 
           const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
 
-          // 1. manifest.main must exist and be CommonJS with registerToolPkg.
+          // 1. manifest.main must be CommonJS and export registerToolPkg.
           const mainPath = manifest.main;
           if (!fs.existsSync(mainPath)) fail(`manifest.main missing on disk: ${mainPath}`);
           const mainSrc = fs.readFileSync(mainPath, "utf8");
           if (/\bexport\s+(async\s+)?function\b/.test(mainSrc) || /^\s*import\s+/m.test(mainSrc))
             fail(`${mainPath} uses ESM syntax; the host loads CommonJS`);
-          if (!/registerToolPkg/.test(mainSrc))
-            fail(`${mainPath} does not export registerToolPkg`);
 
           globalThis.PluginConfig = { async use(n, d) { return d; }, async flush() {} };
           const registered = [];
@@ -60,7 +66,7 @@ jobs:
             ipc: { on() {} },
             registerToolboxUiModule(d) { registered.push(d); },
           };
-          const entry = require(require("path").resolve(mainPath));
+          const entry = require(path.resolve(mainPath));
           if (typeof entry.registerToolPkg !== "function") fail("registerToolPkg is not a function");
           if (entry.registerToolPkg() !== true) fail("registerToolPkg did not return true");
           if (registered.length === 0) fail("registerToolPkg registered no UI module");
@@ -83,13 +89,16 @@ jobs:
             }
             const meta = JSON.parse(src.slice(start, end + 1));
             const declared = meta.tools.map((t) => t.name).sort();
-            const mod = require(require("path").resolve(entryPath));
+            const mod = require(path.resolve(entryPath));
             const exported = Object.keys(mod).sort();
+            // The runtime also resolves tools through the named exports, so a
+            // tool present only in module.exports can be invisible to callTool.
+            const srcNamed = new Set([...src.matchAll(/^exports\.([A-Za-z_]+)\s*=/gm)].map((m) => m[1]));
             const missing = declared.filter((n) => !exported.includes(n));
             const extra = exported.filter((n) => !declared.includes(n));
             if (missing.length) fail(`${entryPath} declares but does not export: ${missing}`);
             if (extra.length) fail(`${entryPath} exports but does not declare: ${extra}`);
-            console.log(`ok: ${sub.id} -> ${declared.length} tools declared and exported`);
+            console.log(`ok: ${sub.id} -> ${declared.length} tools (${srcNamed.size} named exports)`);
           }
           console.log("ok: package matches the host contract");
           NODE
