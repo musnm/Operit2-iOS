@@ -77,12 +77,13 @@ jobs:
           set -euo pipefail
           python3 .buildkit/scripts/fix-operit2-ui-defects.py
           python3 .buildkit/scripts/fix-operit2-hook-timeout.py
+          python3 .buildkit/scripts/fix-operit2-paste-ios.py
+          python3 .buildkit/scripts/fix-operit2-stale-chat.py
 
           git diff --stat | tee diagnostics/fix-stat.txt
-          git diff -- core apps/flutter/app/lib apps/flutter/app/ios > diagnostics/fixes.patch
+          git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
           test -s diagnostics/fixes.patch
 
-          # A pre-hook that exceeds its deadline must never abort a turn.
           grep -q 'operit_ios_hook_timeout_fix' \
             core/crates/runtime/application/src/plugins/toolpkg/ToolPkgPreHookTimeout.rs
           if grep -q 'return Err(manager.reportToolPkgHookTimeout' \
@@ -94,9 +95,13 @@ jobs:
             core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
           grep -q 'operit_ios_default_terminal_fix' \
             apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
-          if grep -q 'cause == SelectionChangedCause.keyboard' \
-              apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart; then
-            echo "::error::paste cause guard still present"; exit 1
+          grep -q 'operit_ios_paste_image_fix' \
+            apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
+          grep -q 'operit_ios_stale_chat_fix' \
+            plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts
+          if grep -q 'if (chat === undefined) throw new Error' \
+              plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts; then
+            echo "::error::stale chat still throws"; exit 1
           fi
 
       - name: Download rootfs
@@ -193,7 +198,7 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number 72 2>&1 | tee diagnostics/ios.log
+            --build-number 73 2>&1 | tee diagnostics/ios.log
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
@@ -243,7 +248,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 72. Fixes: pre-hook timeout no longer aborts a turn (the cause of every-page spinning), terminal state always reaches a terminal value, default-terminal latch, image paste, App Group entitlement."
+            --notes "iOS 16.0, build 73. Fixes: pre-hook timeout no longer aborts a turn; deleted conversations no longer blank every plugin page; iOS image paste; terminal state; App Group."
 
       - name: Upload diagnostics
         if: always()
