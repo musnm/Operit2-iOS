@@ -47,7 +47,7 @@ export interface SettingsRequest {
 
 /** Handles every settings-page action without ever echoing the stored token. */
 export async function settingsRequest(request: SettingsRequest): Promise<SettingsSnapshot> {
-  switch (request.action) {
+  switch (request?.action) {
     case "status": {
       if (!(await hasToken())) return { configured: false, account: null, message: "" };
       try {
@@ -82,6 +82,13 @@ export async function settingsRequest(request: SettingsRequest): Promise<Setting
 }
 
 /**
+ * Handlers are registered at module scope, matching the coding_suite package:
+ * the settings page can load before registerToolPkg runs, and a channel that is
+ * not yet registered fails with "ToolPkg.ipc channel is not registered".
+ */
+ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as SettingsRequest));
+
+/**
  * Registers the settings page together with its navigation entry.
  *
  * The route and the navigation entry must be registered as a pair: an entry
@@ -89,7 +96,6 @@ export async function settingsRequest(request: SettingsRequest): Promise<Setting
  * "registerNavigationEntry[0].route not found".
  */
 export function registerToolPkg(): boolean {
-  ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as SettingsRequest));
   const route = "toolpkg:com.operit.github_connection:ui:settings";
   const title = { zh: "GitHub 连接", en: "GitHub Connection" };
   ToolPkg.registerUiRoute({
