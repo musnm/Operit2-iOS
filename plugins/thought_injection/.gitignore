@@ -1,6 +1,7 @@
-# Build output is committed on purpose: the .toolpkg artifact is produced from
-# this tree, and keeping dist/ means a clone can be packaged without a toolchain.
+# Everything here is generated. `dist/` comes from `tsc` and the .toolpkg from
+# the packaging step in .github/workflows/thought-injection.yml; committing
+# either one just creates a second source of truth that drifts.
+dist/
 node_modules/
-
-# Local packaging artifact (CI regenerates it; do not commit).
 *.toolpkg
+SHA256SUMS
