@@ -1,14 +1,12 @@
 /**
  * GitHub REST client for the Operit tool package runtime.
  *
- * The token is kept in PluginConfig (plugin-private storage) rather than in the
- * conversation: tools read it from there, so it is never echoed into chat
- * history or model context.
+ * The token lives in PluginConfig (plugin-private storage) rather than the
+ * conversation, so tools read it from there and it never reaches model context.
  */
 
 const API_ROOT = "https://api.github.com";
 const USER_AGENT = "Operit-GitHubConnection";
-const TOKEN_KEY = "github-token";
 // Only api.github.com is allowed so a stored token can never be sent elsewhere.
 const ALLOWED_HOST = "api.github.com";
 
@@ -28,7 +26,7 @@ export class GitHubError extends Error {
   }
 }
 
-interface Settings {
+interface Settings extends Record<string, unknown> {
   token: string;
 }
 
@@ -71,10 +69,7 @@ function segment(value: string): string {
 }
 
 function encodePath(path: string): string {
-  return path
-    .split("/")
-    .map((part) => segment(part))
-    .join("/");
+  return path.split("/").map((part) => segment(part)).join("/");
 }
 
 function buildQuery(values: Record<string, string | number | undefined>): string {
@@ -105,7 +100,7 @@ export async function request(
 ): Promise<RawResponse> {
   const token = await getToken();
   if (!token) {
-    throw new GitHubError("未设置 GitHub 令牌。请先在插件设置中保存 Personal Access Token。");
+    throw new GitHubError("未设置 GitHub 令牌。请打开 GitHub 连接设置页保存 Personal Access Token。");
   }
   const method = (options.method ?? "GET").toUpperCase();
   if (!methodAllowed(method)) {
@@ -130,9 +125,9 @@ export async function request(
     "X-GitHub-Api-Version": "2022-11-28",
   };
 
-  const init: Parameters<typeof Tools.Net.http>[0] = {
+  const init: Record<string, unknown> = {
     url: parsed.toString(),
-    method: method as never,
+    method,
     headers,
     connect_timeout: 15000,
     read_timeout: 60000,
@@ -145,12 +140,10 @@ export async function request(
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await Tools.Net.http(init);
-  const status = (response as { status?: number; status_code?: number }).status
-    ?? (response as { status_code?: number }).status_code
-    ?? 0;
+  const response = (await Tools.Net.http(init)) as Record<string, unknown>;
+  const status = Number(response.status ?? response.status_code ?? 0);
   const text = extractText(response);
-  const responseHeaders = (response as { headers?: Record<string, string> }).headers ?? {};
+  const responseHeaders = (response.headers ?? {}) as Record<string, string>;
 
   if (status === 401) {
     throw new GitHubError("GitHub 令牌无效或已过期（401）。请重新保存令牌。", 401);
@@ -162,9 +155,8 @@ export async function request(
 }
 
 /** Normalises the several shapes the host may return for a response body. */
-function extractText(response: unknown): string {
-  const value = response as Record<string, unknown>;
-  const data = value.data ?? value.body ?? value.text;
+function extractText(response: Record<string, unknown>): string {
+  const data = response.data ?? response.body ?? response.text;
   if (typeof data === "string") return data;
   if (data && typeof data === "object") {
     try {
@@ -195,20 +187,19 @@ const SCOPES_HEADER = "x-oauth-scopes";
 /** Verifies the stored token against /user and returns the account. */
 export async function verifyAndLoad(force = false): Promise<GitHubAccount> {
   if (cachedAccount && !force) return cachedAccount;
-  const me = await json<{
-    login: string;
-    name: string | null;
-    public_repos: number;
-    total_private_repos?: number;
-  }>("/user");
   const response = await request("/user");
-  const scopes = findHeader(response.headers, SCOPES_HEADER);
+  const me = JSON.parse(response.text) as {
+    login: string;
+    name?: string | null;
+    public_repos?: number;
+    total_private_repos?: number;
+  };
   cachedAccount = {
     login: me.login,
     name: me.name ?? null,
-    publicRepos: me.public_repos,
+    publicRepos: me.public_repos ?? 0,
     privateRepos: me.total_private_repos ?? null,
-    scopes: scopes || null,
+    scopes: findHeader(response.headers, SCOPES_HEADER) || null,
   };
   return cachedAccount;
 }
