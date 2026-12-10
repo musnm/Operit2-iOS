@@ -1,13 +1,3 @@
-/**
- * Package entry point.
- *
- * Exports the fourteen GitHub tools, the settings IPC handler the Compose page
- * calls, and the registration that binds the page to a navigation entry.
- *
- * A navigation entry is only valid together with a matching registerUiRoute call;
- * registering one alone makes the runtime reject the whole package with
- * "registerNavigationEntry[0].route not found".
- */
 import settings from "./settings.ui.js";
 import { GitHubError, getToken, hasToken, setToken, verifyAndLoad } from "./github";
 import {
@@ -91,9 +81,15 @@ export async function settingsRequest(request: SettingsRequest): Promise<Setting
   }
 }
 
-/** Registers the settings page together with its navigation entry. */
+/**
+ * Registers the settings page together with its navigation entry.
+ *
+ * The route and the navigation entry must be registered as a pair: an entry
+ * without a page makes the runtime reject the entire package with
+ * "registerNavigationEntry[0].route not found".
+ */
 export function registerToolPkg(): boolean {
-  ToolPkg.ipc.on("github.settings", settingsRequest);
+  ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as SettingsRequest));
   const route = "toolpkg:com.operit.github_connection:ui:settings";
   const title = { zh: "GitHub 连接", en: "GitHub Connection" };
   ToolPkg.registerUiRoute({
