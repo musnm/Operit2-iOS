@@ -82,11 +82,19 @@ export async function settingsRequest(request: SettingsRequest): Promise<Setting
 }
 
 /**
- * Handlers are registered at module scope, matching the coding_suite package:
- * the settings page can load before registerToolPkg runs, and a channel that is
- * not yet registered fails with "ToolPkg.ipc channel is not registered".
+ * Registers the settings IPC handler.
+ *
+ * Handlers live in a per-execution-context Map owned by the engine, so the
+ * channel must be registered in the runtime that serves the request. This is
+ * called at module scope (for preloaded packages) and again from
+ * registerToolPkg (for packages loaded on demand), which is what an externally
+ * installed .toolpkg needs.
  */
-ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as SettingsRequest));
+function registerSettingsChannel(): void {
+  ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as SettingsRequest));
+}
+
+registerSettingsChannel();
 
 /**
  * Registers the settings page together with its navigation entry.
@@ -96,6 +104,7 @@ ToolPkg.ipc.on("github.settings", (payload) => settingsRequest(payload as Settin
  * "registerNavigationEntry[0].route not found".
  */
 export function registerToolPkg(): boolean {
+  registerSettingsChannel();
   const route = "toolpkg:com.operit.github_connection:ui:settings";
   const title = { zh: "GitHub 连接", en: "GitHub Connection" };
   ToolPkg.registerUiRoute({
