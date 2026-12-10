@@ -1,9 +1,9 @@
 /**
  * Ambient declarations for the Operit tool package host.
  *
- * Mirrors the shared globals used by other packages in this repo. Only members
- * this package touches are declared, so a host signature change surfaces as a
- * compile error instead of a silent runtime mismatch.
+ * Shaped after the runtime API that the installed packages actually use: the
+ * entry module is CommonJS, tools are plain functions exported through
+ * `module.exports`, and UI screens are registered by file path.
  */
 
 declare const PluginConfig: {
@@ -24,8 +24,12 @@ declare const ToolPkg: {
       options?: { targetRuntime?: string },
     ): Promise<Res>;
   };
-  /** Registers a Compose DSL page under a route. */
-  registerUiRoute(definition: Record<string, unknown>): void;
-  /** Adds a navigation entry pointing at a registered route. */
-  registerNavigationEntry(definition: Record<string, unknown>): void;
+  /** Registers a Compose DSL screen and its toolbox entry in one call. */
+  registerToolboxUiModule(definition: {
+    id: string;
+    runtime: string;
+    /** Path to the screen module, relative to the package root. */
+    screen: string;
+    title: { zh: string; en: string };
+  }): void;
 };
