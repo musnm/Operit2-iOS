@@ -1,8 +1,6 @@
 name: build toolpkg
 
-# Builds thought_injection.toolpkg from src/ on every push that touches the
-# package, and attaches it to a release when a tag is pushed.
-#
+# Builds thought_injection.toolpkg from src/ and attaches it to a release on tag.
 # The artifact is the only thing users install; dist/ is regenerated here so the
 # committed source stays the single source of truth.
 
@@ -36,44 +34,72 @@ jobs:
       - name: Install TypeScript
         run: npm install --no-save --no-audit --no-fund typescript@5.9.3
 
-      - name: Type-check
-        run: npx tsc --noEmit
-
       - name: Compile
         run: npx tsc
 
-      - name: Verify manifest and tool exports agree
+      - name: Verify the package matches the host's contract
         run: |
           node - <<'NODE'
           const fs = require("fs");
-          const src = fs.readFileSync("dist/main.js", "utf8");
-          const start = src.indexOf("{", src.indexOf("METADATA"));
-          let depth = 0, end = -1;
-          for (let i = start; i < src.length; i++) {
-            if (src[i] === "{") depth++;
-            else if (src[i] === "}" && --depth === 0) { end = i; break; }
+          const fail = (msg) => { console.error("FAIL: " + msg); process.exit(1); };
+
+          const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+
+          // 1. manifest.main must exist and be CommonJS with registerToolPkg.
+          const mainPath = manifest.main;
+          if (!fs.existsSync(mainPath)) fail(`manifest.main missing on disk: ${mainPath}`);
+          const mainSrc = fs.readFileSync(mainPath, "utf8");
+          if (/\bexport\s+(async\s+)?function\b/.test(mainSrc) || /^\s*import\s+/m.test(mainSrc))
+            fail(`${mainPath} uses ESM syntax; the host loads CommonJS`);
+          if (!/registerToolPkg/.test(mainSrc))
+            fail(`${mainPath} does not export registerToolPkg`);
+
+          globalThis.PluginConfig = { async use(n, d) { return d; }, async flush() {} };
+          const registered = [];
+          globalThis.ToolPkg = {
+            ipc: { on() {} },
+            registerToolboxUiModule(d) { registered.push(d); },
+          };
+          const entry = require(require("path").resolve(mainPath));
+          if (typeof entry.registerToolPkg !== "function") fail("registerToolPkg is not a function");
+          if (entry.registerToolPkg() !== true) fail("registerToolPkg did not return true");
+          if (registered.length === 0) fail("registerToolPkg registered no UI module");
+          for (const ui of registered) {
+            if (!ui.screen) fail("UI module has no screen path");
+            if (!fs.existsSync(ui.screen)) fail(`UI screen missing on disk: ${ui.screen}`);
           }
-          const meta = JSON.parse(src.slice(start, end + 1));
-          const declared = [...new Set(meta.tools.map((t) => t.name))].sort();
-          const exported = [];
-          for (const m of src.matchAll(/as (thought_[a-z_]+)/g)) exported.push(m[1]);
-          const unique = [...new Set(exported)].sort();
-          const missing = declared.filter((n) => !unique.includes(n));
-          const extra = unique.filter((n) => !declared.includes(n));
-          if (missing.length || extra.length) {
-            console.error("missing:", missing, "extra:", extra);
-            process.exit(1);
+
+          // 2. Each subpackage entry must declare tools that it also exports.
+          for (const sub of manifest.subpackages || []) {
+            const entryPath = sub.entry;
+            if (!fs.existsSync(entryPath)) fail(`subpackage entry missing: ${entryPath}`);
+            const src = fs.readFileSync(entryPath, "utf8");
+            const start = src.indexOf("{", src.indexOf("METADATA"));
+            if (start < 0) fail(`${entryPath} has no METADATA block`);
+            let depth = 0, end = -1;
+            for (let i = start; i < src.length; i++) {
+              if (src[i] === "{") depth++;
+              else if (src[i] === "}" && --depth === 0) { end = i; break; }
+            }
+            const meta = JSON.parse(src.slice(start, end + 1));
+            const declared = meta.tools.map((t) => t.name).sort();
+            const mod = require(require("path").resolve(entryPath));
+            const exported = Object.keys(mod).sort();
+            const missing = declared.filter((n) => !exported.includes(n));
+            const extra = exported.filter((n) => !declared.includes(n));
+            if (missing.length) fail(`${entryPath} declares but does not export: ${missing}`);
+            if (extra.length) fail(`${entryPath} exports but does not declare: ${extra}`);
+            console.log(`ok: ${sub.id} -> ${declared.length} tools declared and exported`);
           }
-          console.log(`ok: ${declared.length} tools declared and exported`);
+          console.log("ok: package matches the host contract");
           NODE
 
       - name: Package
         run: |
           rm -f thought_injection.toolpkg
-          # Fixed mtime keeps the archive byte-reproducible across runs.
           find . -path ./node_modules -prune -o -type f -print0 \
             | xargs -0 touch -d "2020-01-01T00:00:00Z"
-          zip -qrX thought_injection.toolpkg manifest.json dist README.md
+          zip -qrX thought_injection.toolpkg manifest.json dist
           unzip -l thought_injection.toolpkg
           sha256sum thought_injection.toolpkg | tee SHA256SUMS
 
