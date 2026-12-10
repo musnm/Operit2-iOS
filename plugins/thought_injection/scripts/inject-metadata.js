@@ -2,11 +2,14 @@
 /**
  * Injects the tool METADATA block into the compiled tools module.
  *
- * The declaration is ~16 KB of JSON; keeping it inline in tools.ts made every
+ * The declaration is ~16 KB of JSON. Keeping it inline in tools.ts made every
  * edit to that file a 29 KB write, and one clobbered rewrite silently dropped
- * every tool declaration. It lives in tools.metadata.json instead and is
- * prepended here, so tsc output alone is not a valid package — always run this
- * after tsc (the npm scripts do).
+ * every tool declaration — the package then loads with no tools at all. It is
+ * split across tools.metadata.1.json / .2.json (each small enough to edit in one
+ * go) and merged here into a single METADATA block on dist/tools.js.
+ *
+ * tsc output alone is therefore not a valid package: always run this after tsc.
+ * The npm scripts do.
  *
  * Also enforces the two invariants the runtime depends on:
  *   - every declared tool is a key of module.exports
@@ -16,22 +19,28 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const metadataPath = path.join(root, "src", "tools.metadata.json");
+const srcDir = path.join(root, "src");
 const toolsPath = path.join(root, "dist", "tools.js");
+
+const parts = ["tools.metadata.1.json", "tools.metadata.2.json"].map((name) =>
+  JSON.parse(fs.readFileSync(path.join(srcDir, name), "utf8")),
+);
+const merged = {
+  ...parts[0],
+  tools: parts.flatMap((p) => p.tools),
+};
+const declared = merged.tools.map((t) => t.name);
 
 if (!fs.existsSync(toolsPath)) {
   console.error("dist/tools.js not found — run tsc first");
   process.exit(1);
 }
 
-const metadata = fs.readFileSync(metadataPath, "utf8").trim();
-const declared = JSON.parse(metadata).tools.map((t) => t.name);
-
 let src = fs.readFileSync(toolsPath, "utf8");
 // Strip any block from a previous run so the step is idempotent.
 src = src.replace(/^\/\* METADATA[\s\S]*?\*\/\n/, "");
 
-const block = `/* METADATA\n${metadata}\n*/\n`;
+const block = `/* METADATA\n${JSON.stringify(merged, null, 2)}\n*/\n`;
 fs.writeFileSync(toolsPath, block + src);
 
 // Load the module with the host globals stubbed to read its real exports.
