@@ -9,6 +9,13 @@
 
 export type ComposeNode = Record<string, unknown>;
 
+/** Result shape returned by ctx.callTool. */
+export interface ToolResult {
+  success: boolean;
+  data?: Record<string, any>;
+  message?: string;
+}
+
 export interface ComposeDslContext {
   UI: Record<string, (...args: any[]) => any>;
   MaterialTheme: {
@@ -19,8 +26,5 @@ export interface ComposeDslContext {
   /** A ref that survives re-renders; used to run onLoad work exactly once. */
   useRef<T>(key: string, initial: T): { current: T };
   /** Invokes a tool by "<packageName>:<toolName>" and resolves to its result. */
-  callTool(
-    name: string,
-    params?: Record<string, unknown>,
-  ): Promise<{ success: boolean; data?: any; message?: string }>;
+  callTool(name: string, params?: Record<string, unknown>): Promise<ToolResult>;
 }
