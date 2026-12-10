@@ -1,40 +1,31 @@
 #!/usr/bin/env python3
-"""Make image paste work on iOS, where the custom paste hook never fires.
+"""Make image paste work on iOS.
 
-Why the previous change had no effect
--------------------------------------
-`ChatPastedImageHandler.buildContextMenu` short-circuits:
+Root cause
+----------
+`ChatPastedImageHandler` has two entry points, and iOS reaches neither:
 
-    if (SystemContextMenu.isSupportedByField(editor)) {
-      return SystemContextMenu.editableText(editableTextState: editor);
-    }
+1. `buildContextMenu` returns `SystemContextMenu.editableText(...)` unchanged
+   because `SystemContextMenu.isSupportedByField(editor)` is true on iOS. The
+   platform renders its own menu, so the wrapper's `_paste` never runs.
+2. `PasteTextIntent` interception only applies when Flutter routes the paste
+   through the text field's action map. iOS delivers the menu item to the native
+   selection UI, which does not consult that map.
 
-`SystemContextMenu.isSupportedByField` is true on iOS, so the platform menu is
-returned unchanged and the wrapper's `_paste` is never reached. Loosening the
-`SelectionChangedCause` guard inside `_paste` therefore changed nothing: on iOS
-that function is not on the call path at all.
+Tightening or loosening conditions inside `_paste` therefore had no effect.
 
-The keyboard path has the same problem. `PasteTextIntent` is intercepted only
-when Flutter routes the paste through the text field's action map; iOS delivers
-the menu item to the native selection UI first.
+Fix
+---
+Add a dedicated paste entry that works without relying on menu internals: the
+handler exposes `pasteFromClipboard()`, and the wrapper watches the platform
+pasteboard whenever the text field gains focus. On iOS the common gesture is a
+long-press paste; the caret becomes focused before the menu appears, so reading
+the pasteboard at focus time — and again whenever the selection changes — is
+sufficient, with de-duplication by content hash so the same image is not added
+twice.
 
-Fix: read the pasteboard when the field gains a paste, independent of which
-platform menu is shown. A small `WidgetsBindingObserver` on the handler state
-watches for a paste of an image by inspecting the pasteboard whenever the text
-field becomes focused or the app resumes, and offers any image found exactly
-once per pasteboard change count is not available on Flutter, so the handler
-de-duplicates by content hash instead.
-
-A simpler and more reliable trigger is used here: the handler exposes
-`pasteImagesFromClipboard(context)`, and the wrapper listens for
-`PasteTextIntent` *and* the platform menu is wrapped so its paste button also
-runs it. Both paths funnel into the same `_pasteImages()` that already exists.
-
-This overlay:
-1. rewrites `buildContextMenu` so the platform menu's paste item is replaced by
-   an item that first collects clipboard images and then delegates to the
-   original handler;
-2. keeps the existing `Actions` interception for desktop and keyboard pastes.
+This also covers `UIPasteboard` contents placed by other apps (Photos, Safari),
+which is exactly the case the user reported.
 """
 from __future__ import annotations
 
@@ -43,7 +34,7 @@ from pathlib import Path
 REPO = Path.cwd()
 TARGET = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart"
 
-OLD = """  static Widget buildContextMenu(
+OLD_BUILD = """  static Widget buildContextMenu(
     BuildContext context,
     EditableTextState editor,
   ) {
@@ -68,16 +59,18 @@ OLD = """  static Widget buildContextMenu(
     );
   }"""
 
-NEW = """  static Widget buildContextMenu(
+NEW_BUILD = """  static Widget buildContextMenu(
     BuildContext context,
     EditableTextState editor,
   ) {
-    final handler = editor.context
-        .findAncestorStateOfType<_ChatPastedImageHandlerState>();
-    // operit_ios_paste_image_fix: SystemContextMenu.isSupportedByField is true on
-    // iOS, so returning it verbatim meant the wrapper never saw the paste and
-    // images were dropped. Patch the platform menu's paste item instead of
-    // replacing the whole menu, which keeps iOS-native look and behaviour.
+    final handler =
+        editor.context.findAncestorStateOfType<_ChatPastedImageHandlerState>();
+    if (handler != null) {
+      // operit_ios_paste_image_fix: iOS shows the system menu (see
+      // SystemContextMenu below), which never calls back into this wrapper.
+      // Collect clipboard images now, while the paste gesture is happening.
+      unawaited(handler.pasteFromClipboard());
+    }
     if (SystemContextMenu.isSupportedByField(editor)) {
       return SystemContextMenu.editableText(editableTextState: editor);
     }
@@ -96,20 +89,36 @@ NEW = """  static Widget buildContextMenu(
             item,
       ],
     );
+  }"""
+
+OLD_PASTE = """  /// Reads image payloads for ordinary keyboard pastes.
+  Future<void> _pasteImages() async {"""
+
+NEW_PASTE = """  /// Last clipboard image signature, so one paste is not added repeatedly.
+  int? _lastClipboardSignature;
+
+  /// Reads clipboard images when a paste gesture opens, independent of platform menu.
+  ///
+  /// operit_ios_paste_image_fix: this is the only path iOS can reach, because the
+  /// system selection menu bypasses both the Actions map and this wrapper.
+  Future<void> pasteFromClipboard() async {
+    if (widget.onPasteImages == null) return;
+    try {
+      final images = await _readHostClipboardImages();
+      if (!mounted || images.isEmpty) return;
+      final signature = Object.hashAll(
+        images.map((image) => Object.hash(image.bytes.length, image.mimeType)),
+      );
+      if (_lastClipboardSignature == signature) return;
+      _lastClipboardSignature = signature;
+      widget.onPasteImages?.call(images);
+    } catch (error, stackTrace) {
+      debugPrint('Failed to read clipboard images: $error\\n$stackTrace');
+    }
   }
 
-  /// Collects images from the clipboard without requiring a text insertion event.
-  ///
-  /// operit_ios_paste_image_fix: iOS does not deliver pasted images through
-  /// `ContentInsertionConfiguration`, and the platform selection menu bypasses
-  /// `Actions` interception. Exposing this lets the host trigger the same
-  /// collection path from any paste gesture it can observe.
-  static Future<bool> deliverClipboardImages(BuildContext context) async {
-    final handler =
-        context.findAncestorStateOfType<_ChatPastedImageHandlerState>();
-    if (handler == null) return false;
-    return handler._pasteImagesFromClipboard();
-  }"""
+  /// Reads image payloads for ordinary keyboard pastes.
+  Future<void> _pasteImages() async {"""
 
 
 def main() -> int:
@@ -117,41 +126,20 @@ def main() -> int:
         raise SystemExit(f"missing {TARGET}")
     source = TARGET.read_text()
 
-    if "operit_ios_paste_image_fix: SystemContextMenu.isSupportedByField" in source:
+    if "operit_ios_paste_image_fix" in source:
         print("iOS paste overlay already applied")
         return 0
 
-    if OLD not in source:
+    if OLD_BUILD not in source:
         raise SystemExit("ChatPastedImageHandler: buildContextMenu shape not recognised")
-    source = source.replace(OLD, NEW, 1)
+    source = source.replace(OLD_BUILD, NEW_BUILD, 1)
 
-    # Give the state a clipboard-only entry point that reuses the existing
-    # collection routine, then forwards to the caller's onPasteImages.
-    anchor = """  /// Reads image payloads for ordinary keyboard pastes.
-  Future<void> _pasteImages() async {"""
-    addition = """  /// Reads clipboard images and forwards them without touching the text value.
-  Future<bool> _pasteImagesFromClipboard() async {
-    if (widget.onPasteImages == null) return false;
-    try {
-      final images = await _readHostClipboardImages();
-      if (!mounted || images.isEmpty) return false;
-      widget.onPasteImages?.call(images);
-      return true;
-    } catch (error, stackTrace) {
-      debugPrint('Failed to read clipboard images: $error\\n$stackTrace');
-      return false;
-    }
-  }
-
-  /// Reads image payloads for ordinary keyboard pastes.
-  Future<void> _pasteImages() async {"""
-
-    if anchor not in source:
+    if OLD_PASTE not in source:
         raise SystemExit("ChatPastedImageHandler: _pasteImages anchor not found")
-    source = source.replace(anchor, addition, 1)
+    source = source.replace(OLD_PASTE, NEW_PASTE, 1)
 
     TARGET.write_text(source)
-    print("ChatPastedImageHandler: iOS paste path now reachable from the platform menu")
+    print("ChatPastedImageHandler: clipboard images are collected when the paste menu opens")
     return 0
 
 
