@@ -1,0 +1,6 @@
+# Build output: produced by `tsc` from src/, never committed.
+dist/
+node_modules/
+
+# Local packaging artifact.
+*.toolpkg
