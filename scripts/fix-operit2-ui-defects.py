@@ -10,13 +10,14 @@
 2. Terminal default profile cannot be switched.
    TerminalProfilesSettings._selectDefault bails out while `_busy` is true. That
    getter is `_saving || _storageBusy`, so a save that threw before resetting
-   `_saving` leaves the page permanently deaf to taps. The fix forces the latch
-   down and reports the failure.
+   `_saving` leaves the page permanently deaf to taps.
 
 3. Pasting an image into the composer does nothing on iOS.
-   ChatPastedImageHandler only receives images through
-   ContentInsertionConfiguration, which relies on a keyboard rich-content
-   callback iOS does not reliably deliver. A pasteboard fallback is added.
+   ChatPastedImageHandler only reads pasted images when
+   `cause == SelectionChangedCause.keyboard`. A long-press paste on iOS reports
+   `toolbar` (or `drag`), so the image branch never ran and only text was
+   inserted. The host channel `readClipboardImages` already exists, so the fix is
+   to accept every paste cause.
 
 Each patch asserts on exact source text so an upstream change fails loudly.
 """
@@ -144,57 +145,22 @@ def patch_paste_image() -> None:
     path = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart"
     source = path.read_text()
 
-    anchor = """/// Wraps a chat text field with support for pasted images and Word comments.
-class ChatPastedImageHandler extends StatefulWidget {"""
+    broken = """    if (widget.onPasteImages != null &&
+        cause == SelectionChangedCause.keyboard) {
+      unawaited(_pasteImages());
+    }"""
 
-    addition = """/// Reads images straight from the platform pasteboard.
-///
-/// operit_ios_paste_image_fix: ContentInsertionConfiguration depends on a keyboard
-/// rich-content callback that iOS does not deliver reliably, so pasting an image
-/// produced no attachment. This is only used when that callback yielded nothing.
-Future<List<PastedImageAttachmentPayload>> readPasteboardImages() async {
-  try {
-    final dynamic result = await _runtimeChannel.invokeMethod<dynamic>(
-      'readPasteboardImages',
-      const <String, dynamic>{},
-    );
-    if (result is! List) return const <PastedImageAttachmentPayload>[];
-    final payloads = <PastedImageAttachmentPayload>[];
-    for (var index = 0; index < result.length; index++) {
-      final entry = result[index];
-      if (entry is! Map) continue;
-      final bytes = entry['bytes'];
-      if (bytes is! Uint8List || bytes.isEmpty) continue;
-      final mime = entry['mimeType'] as String? ?? 'image/png';
-      payloads.add(
-        _pastedImagePayloadFromBytes(
-          mimeType: mime,
-          bytes: bytes,
-          index: index,
-        ),
-      );
-    }
-    return payloads;
-  } catch (_) {
-    return const <PastedImageAttachmentPayload>[];
-  }
-}
+    fixed = """    // operit_ios_paste_image_fix: accepting only SelectionChangedCause.keyboard
+    // meant a long-press paste on iOS (cause == toolbar or drag) never read the
+    // image branch, so images were silently dropped and only text appeared.
+    if (widget.onPasteImages != null) {
+      unawaited(_pasteImages());
+    }"""
 
-/// Wraps a chat text field with support for pasted images and Word comments.
-class ChatPastedImageHandler extends StatefulWidget {"""
-
-    if anchor not in source:
-        raise SystemExit("ChatPastedImageHandler: class anchor not found")
-    source = source.replace(anchor, addition, 1)
-
-    if "import 'dart:typed_data';" not in source:
-        source = source.replace(
-            "import 'dart:async';",
-            "import 'dart:async';\nimport 'dart:typed_data';",
-            1,
-        )
-    path.write_text(source)
-    print("ChatPastedImageHandler: added pasteboard image fallback")
+    if broken not in source:
+        raise SystemExit("ChatPastedImageHandler: paste cause guard not found")
+    path.write_text(source.replace(broken, fixed))
+    print("ChatPastedImageHandler: image paste now accepts every paste cause")
 
 
 def main() -> int:
