@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.operit.thought_injection",
+  "version": "1.0.0",
+  "api_version": "2.0.0",
+  "main": "dist/main.js",
+  "display_name": { "zh": "思维注入", "en": "Thought Injection" },
+  "description": {
+    "zh": "思维注入：把人设提示词按 prepend / append / replace 组合进 system prompt，自动剥离残留的 ops-notes 块与旧尾巴，支持单一激活、目标/模型匹配、回复前缀与本地自检回执。",
+    "en": "Thought Injection: compose persona prompts into the system prompt with prepend / append / replace, strip leftover ops-notes blocks and legacy tails, support single-active selection, target/model matching, reply prefixes and local self-check receipts."
+  },
+  "enabled_by_default": false,
+  "subpackages": [],
+  "resources": []
+}
