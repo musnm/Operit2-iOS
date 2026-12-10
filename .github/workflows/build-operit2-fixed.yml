@@ -1,7 +1,6 @@
 name: Build Operit2 iOS16 with fixes
 on:
   workflow_dispatch:
-inputs: {}
 permissions:
   contents: write
   actions: read
@@ -31,7 +30,7 @@ jobs:
       - name: Checkout build kit
         uses: actions/checkout@v4
         with:
-          repository: musnm/Operit2-iOS
+          repository: musnm/Operit2-IOS
           path: .buildkit
           persist-credentials: false
       - name: Apply iOS 16 compatibility overlay
@@ -148,7 +147,7 @@ jobs:
           TAG="operit2-fixed-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 + fixes (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0. Includes: terminal-state fix (no endless processing), default-terminal latch fix, image paste fix."
+            --notes "iOS 16.0 build. Fixes: endless processing state, default terminal latch, image paste."
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
