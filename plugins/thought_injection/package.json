@@ -1,0 +1,14 @@
+{
+  "name": "thought_injection",
+  "version": "1.0.2",
+  "private": true,
+  "description": "Operit2 tool package: compose persona prompts into the system prompt.",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "tsc && node scripts/inject-metadata.js",
+    "pack": "npm run build && rm -f thought_injection.toolpkg && zip -qrX thought_injection.toolpkg manifest.json dist"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
