@@ -1,7 +1,0 @@
-# Everything here is generated. `dist/` comes from `tsc` and the .toolpkg from
-# the packaging step in .github/workflows/thought-injection.yml; committing
-# either one just creates a second source of truth that drifts.
-dist/
-node_modules/
-*.toolpkg
-SHA256SUMS
