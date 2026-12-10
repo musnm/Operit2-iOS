@@ -8,7 +8,7 @@
  *   4. 调工具走 ctx.callTool("包名:工具名", 参数)，返回 { success, data, message }。
  *   5. 整页包一层 try/catch，构建失败时渲染错误原因而不是白屏。
  */
-import type { ComposeDslContext, ComposeNode } from "../../../compose-dsl";
+import type { ComposeDslContext, ComposeNode, ToolResult } from "../../compose-dsl";
 
 type SettingsAction = "status" | "toggle" | "activate" | "deactivate" | "reset" | "install-default";
 
@@ -50,14 +50,30 @@ function build(ctx: ComposeDslContext): ComposeNode | null {
     if (!UI) return null;
     const colors = (ctx.MaterialTheme && ctx.MaterialTheme.colorScheme) || {};
 
-    const snapState = ctx.useState("ti_snapshot", null);
-    const busyState = ctx.useState("ti_busy", false);
-    const noticeState = ctx.useState("ti_notice", "");
+    const snapState = ctx.useState<SettingsSnapshot | null>("ti_snapshot", null);
+    const busyState = ctx.useState<boolean>("ti_busy", false);
+    const noticeState = ctx.useState<string>("ti_notice", "");
     const loadedOnce = ctx.useRef("ti_loaded_once", false);
 
     const snapshot = snapState[0] as SettingsSnapshot | null;
     const busy = busyState[0] === true;
     const notice = (noticeState[0] as string) || "";
+
+    /**
+     * The tool returns loose JSON, so narrow it here instead of trusting the
+     * shape: a malformed snapshot would otherwise render blank fields.
+     */
+    function asSnapshot(value: unknown): SettingsSnapshot | null {
+        if (!value || typeof value !== "object") return null;
+        const rec = value as Record<string, unknown>;
+        if (typeof rec.enabled !== "boolean" || !Array.isArray(rec.personas)) return null;
+        return {
+            enabled: rec.enabled,
+            loadError: typeof rec.loadError === "string" ? rec.loadError : null,
+            active: rec.active && typeof rec.active === "object" ? (rec.active as SettingsSnapshot["active"]) : null,
+            personas: rec.personas as PersonaRow[],
+        };
+    }
 
     /** Runs one settings action through the package's own tool surface. */
     function call(action: SettingsAction, id?: string): Promise<void> {
@@ -66,16 +82,17 @@ function build(ctx: ComposeDslContext): ComposeNode | null {
         if (id !== undefined) params.id = id;
         return ctx
             .callTool("thought_injection:thought_settings", params)
-            .then(function (result) {
+            .then(function (result: ToolResult) {
                 if (result && result.success) {
-                    snapState[1](result.data || null);
-                    const data = result.data || {};
-                    noticeState[1](data.message || "");
+                    const next = asSnapshot(result.data);
+                    snapState[1](next);
+                    const message = result.message || (result.data && (result.data as Record<string, unknown>).message);
+                    noticeState[1](typeof message === "string" ? message : "");
                 } else {
                     noticeState[1]((result && result.message) || "操作失败");
                 }
             })
-            .catch(function (cause) {
+            .catch(function (cause: unknown) {
                 noticeState[1]("操作失败：" + String(cause));
             })
             .then(function () {
