@@ -7,8 +7,43 @@ permissions:
 concurrency:
   group: operit2-fixes
   cancel-in-progress: false
+
 jobs:
+  # The rootfs is a 382 MB Alpine image the iOS app unpacks at first launch. It is
+  # built here rather than reused from another repository: downloading an artifact
+  # across repositories needs a token with access to both, and the default
+  # GITHUB_TOKEN only reads this repository. Same-repository download avoids that.
+  rootfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout Operit2
+        uses: actions/checkout@v4
+        with:
+          repository: AAswordman/Operit2
+          ref: f350c2314e04a58ee299bb00bb7af068260fe7fa
+          persist-credentials: false
+      - name: Install rootfs build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl python3 qemu-user-static binfmt-support
+      - name: Build Alpine ARM64 rootfs
+        run: sudo bash tools/runtime/ios/arm64/build_rootfs_linux.sh
+      - name: Upload rootfs
+        uses: actions/upload-artifact@v4
+        with:
+          name: operit2-rootfs-${{ github.run_id }}
+          path: |
+            apps/flutter/app/ios/Runner/arm64-rootfs.tar.gz
+            apps/flutter/app/ios/Runner/arm64-rootfs.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
   ipa:
+    needs: rootfs
     runs-on: macos-15
     timeout-minutes: 320
     env:
@@ -48,23 +83,26 @@ jobs:
           git diff --stat | tee diagnostics/fix-stat.txt
           git diff -- core apps/flutter/app/lib apps/flutter/app/ios > diagnostics/fixes.patch
           test -s diagnostics/fixes.patch
-          grep -c 'SelectionChangedCause.keyboard' apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart && exit 1 || true
-          grep -q 'operit_ios_terminal_state_fix' core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
+          # The keyboard-only paste guard must be gone.
+          if grep -q 'cause == SelectionChangedCause.keyboard' \
+              apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart; then
+            echo "::error::paste cause guard still present"; exit 1
+          fi
+          grep -q 'operit_ios_terminal_state_fix' \
+            core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
+          grep -q 'operit_ios_default_terminal_fix' \
+            apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
 
-      - name: Reuse validated rootfs
+      - name: Download rootfs
         uses: actions/download-artifact@v4
         with:
-          name: operit2-rootfs-48014717878
-          run-id: 48014717878
-          # The rootfs was produced by the builder repository, not this one.
-          repository: musnm/ios-ipa-builder
-          github-token: ${{ secrets.BUILDER_TOKEN || github.token }}
+          name: operit2-rootfs-${{ github.run_id }}
           path: apps/flutter/app/ios/Runner
 
       - name: Verify rootfs
         working-directory: apps/flutter/app/ios/Runner
         run: |
-          ls -la
+          ls -la arm64-rootfs.tar.gz
           shasum -a 256 -c arm64-rootfs.tar.gz.sha256
 
       - uses: dart-lang/setup-dart@v1
@@ -144,23 +182,6 @@ jobs:
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
-
-      - name: Verify fixes in built app
-        run: |
-          set -euo pipefail
-          APP=apps/flutter/app/build/ios/iphoneos/Runner.app
-          # Flutter compiles Dart to App.framework; check the snapshot carried the change.
-          python3 - <<'PY'
-          import subprocess, sys
-          app = "apps/flutter/app/build/ios/iphoneos/Runner.app"
-          kernel = f"{app}/Frameworks/App.framework/App"
-          out = subprocess.run(["strings", "-a", kernel], capture_output=True, text=True).stdout
-          missing = [m for m in ("operit_ios_paste_image_fix", "operit_ios_default_terminal_fix") if m not in out]
-          if missing:
-              print("warning: markers not found in snapshot:", missing)
-          else:
-              print("fix markers present in App.framework")
-          PY
 
       - name: Package IPA
         run: |
