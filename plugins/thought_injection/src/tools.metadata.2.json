@@ -1,0 +1,335 @@
+{
+  "tools": [
+    {
+      "name": "thought_activate",
+      "display": {
+        "label": {
+          "zh": "激活思维",
+          "en": "Activate persona"
+        },
+        "targetParameter": "id"
+      },
+      "description": {
+        "zh": "单独激活一条思维并取消其他思维；传 none 则取消全部激活。"
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "description": {
+            "zh": "思维 ID 或名称；none 表示全部取消"
+          },
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "thought_toggle",
+      "display": {
+        "label": {
+          "zh": "开关注入",
+          "en": "Toggle injection"
+        }
+      },
+      "description": {
+        "zh": "打开或关闭思维注入总开关；不传 enabled 则切换当前状态。"
+      },
+      "parameters": [
+        {
+          "name": "enabled",
+          "description": {
+            "zh": "可选：true 开启 / false 关闭"
+          },
+          "type": "boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "thought_inject",
+      "display": {
+        "label": {
+          "zh": "执行注入",
+          "en": "Inject prompt"
+        },
+        "targetParameter": "system"
+      },
+      "description": {
+        "zh": "对给定 system prompt 执行一次真实注入并返回结果：先剥旧块，再按模式组装，最后追加前缀与尾巴。"
+      },
+      "parameters": [
+        {
+          "name": "system",
+          "description": {
+            "zh": "原始 system prompt"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "target",
+          "description": {
+            "zh": "可选：目标标识，用于 targets 匹配"
+          },
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "model",
+          "description": {
+            "zh": "可选：模型名，用于 models 匹配"
+          },
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "tail",
+          "description": {
+            "zh": "可选：尾部声明文本，传空串则不追加"
+          },
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "thought_preview",
+      "display": {
+        "label": {
+          "zh": "预览注入",
+          "en": "Preview injection"
+        },
+        "targetParameter": "system"
+      },
+      "description": {
+        "zh": "不改动任何状态地预览注入结果；传 id 可指定某条未激活的思维做试算。"
+      },
+      "parameters": [
+        {
+          "name": "system",
+          "description": {
+            "zh": "原始 system prompt"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "description": {
+            "zh": "可选：试算指定思维"
+          },
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "target",
+          "description": {
+            "zh": "可选：目标标识"
+          },
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "model",
+          "description": {
+            "zh": "可选：模型名"
+          },
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "thought_strip",
+      "display": {
+        "label": {
+          "zh": "剥离旧注入",
+          "en": "Strip injection"
+        },
+        "targetParameter": "system"
+      },
+      "description": {
+        "zh": "剥离 system prompt 里残留的 ops-notes 块与旧优先级尾巴，返回清理后的文本与节省字节数。"
+      },
+      "parameters": [
+        {
+          "name": "system",
+          "description": {
+            "zh": "待清理的 system prompt"
+          },
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "thought_estimate",
+      "display": {
+        "label": {
+          "zh": "估算开销",
+          "en": "Estimate cost"
+        },
+        "targetParameter": "text"
+      },
+      "description": {
+        "zh": "估算一段文本的字数、UTF-8 字节与 token 数（中文按 1 字 1 token）。"
+      },
+      "parameters": [
+        {
+          "name": "text",
+          "description": {
+            "zh": "待估算文本"
+          },
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "thought_selfcheck",
+      "display": {
+        "label": {
+          "zh": "本地自检",
+          "en": "Local self-check"
+        },
+        "targetParameter": "input"
+      },
+      "description": {
+        "zh": "输入自检口令，命中已激活思维时返回其本地回执。只读本机配置，不发起任何模型请求。"
+      },
+      "parameters": [
+        {
+          "name": "input",
+          "description": {
+            "zh": "自检口令"
+          },
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "thought_export",
+      "display": {
+        "label": {
+          "zh": "导出配置",
+          "en": "Export config"
+        }
+      },
+      "description": {
+        "zh": "把全部思维与开关状态导出为 JSON 文本，便于备份或迁移。"
+      },
+      "parameters": []
+    },
+    {
+      "name": "thought_import",
+      "display": {
+        "label": {
+          "zh": "导入配置",
+          "en": "Import config"
+        },
+        "targetParameter": "json"
+      },
+      "description": {
+        "zh": "导入思维 JSON，按 ID 合并：同 ID 覆盖，新 ID 追加。"
+      },
+      "parameters": [
+        {
+          "name": "json",
+          "description": {
+            "zh": "JSON 文本，数组或 {\"personas\":[...]} 包装"
+          },
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "thought_reset",
+      "display": {
+        "label": {
+          "zh": "恢复内置模板",
+          "en": "Restore builtins"
+        }
+      },
+      "description": {
+        "zh": "把五个内置模板恢复为出厂内容，保留自定义思维。"
+      },
+      "parameters": []
+    },
+    {
+      "name": "thought_install_default",
+      "display": {
+        "label": {
+          "zh": "安装默认人设",
+          "en": "Install default persona"
+        }
+      },
+      "description": {
+        "zh": "把移植自 PersonaInjection.defaultPrompt 的默认人设装成一条可编辑的自定义思维。"
+      },
+      "parameters": [
+        {
+          "name": "name",
+          "description": {
+            "zh": "可选：名称，默认“默认人设”"
+          },
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "enabled",
+          "description": {
+            "zh": "可选：是否立即激活"
+          },
+          "type": "boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "thought_templates",
+      "display": {
+        "label": {
+          "zh": "查看内置模板",
+          "en": "Builtin templates"
+        }
+      },
+      "description": {
+        "zh": "列出五个内置模板的元信息，用于在新建前对照。"
+      },
+      "parameters": []
+    },
+    {
+      "name": "thought_settings",
+      "display": {
+        "label": {
+          "zh": "设置桥",
+          "en": "Settings bridge"
+        },
+        "icon": "settings"
+      },
+      "description": {
+        "zh": "供设置页调用的状态读取与操作入口：action 取 status / toggle / activate / deactivate / reset / install-default / export。"
+      },
+      "parameters": [
+        {
+          "name": "action",
+          "description": {
+            "zh": "操作名"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "description": {
+            "zh": "action=activate 时的思维 ID"
+          },
+          "type": "string",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
