@@ -1,10 +1,15 @@
 /**
  * Tool implementations.
  *
- * The METADATA block at the top of this file is what the host parses to learn
- * which tools exist; manifest.subpackages[].entry points here. Every name in
- * that block must also be a key of the module.exports object at the bottom, or
- * the runtime drops that tool.
+ * The METADATA block the host parses is injected into the compiled module by
+ * scripts/inject-metadata.js from src/tools.metadata.json, so this file stays
+ * code only. Every tool declared there must be a key of the module.exports
+ * object at the bottom; the build fails otherwise.
+ *
+ * Note on `export`: `settingsTool` carries the same `export async function`
+ * shape as the rest on purpose. A bare `async function` compiles to no named
+ * export, and the runtime resolves tools through those bindings as well as the
+ * trailing module.exports object.
  */
 import {
   BUILTIN_TEMPLATES,
@@ -325,7 +330,7 @@ export async function templates(_args: Args): Promise<unknown> {
  * The screen cannot touch the config store directly, so it calls this tool
  * through ctx.callTool and gets the same snapshot the main entry would produce.
  */
-async function settingsTool(args: Args): Promise<unknown> {
+export async function settingsTool(args: Args): Promise<unknown> {
   const { settingsRequest } = require("./settings-channel") as typeof import("./settings-channel");
   const a = args || {};
   const action = str(a, "action");
