@@ -90,7 +90,6 @@ jobs:
               core/crates/runtime/application/src/plugins/toolpkg/ToolPkgPreHookTimeout.rs; then
             echo "::error::pre-hook timeout still aborts the turn"; exit 1
           fi
-
           grep -q 'operit_ios_terminal_state_fix' \
             core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
           grep -q 'operit_ios_default_terminal_fix' \
@@ -103,6 +102,14 @@ jobs:
               plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts; then
             echo "::error::stale chat still throws"; exit 1
           fi
+
+      - name: Type-check the patched plugin package
+        run: |
+          set -euo pipefail
+          cd plugins/packages/buildin/character_cards
+          npm install --no-save --no-audit --no-fund typescript@5.9.3
+          npx tsc --noEmit -p tsconfig.json 2>&1 | tee ../../../../diagnostics/typecheck.log
+          test -f ../../../../diagnostics/typecheck.log
 
       - name: Download rootfs
         uses: actions/download-artifact@v4
@@ -198,7 +205,7 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number 73 2>&1 | tee diagnostics/ios.log
+            --build-number 74 2>&1 | tee diagnostics/ios.log
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
@@ -248,7 +255,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 73. Fixes: pre-hook timeout no longer aborts a turn; deleted conversations no longer blank every plugin page; iOS image paste; terminal state; App Group."
+            --notes "iOS 16.0, build 74. Fixes: pre-hook timeout; deleted conversations no longer blank plugin pages; iOS image paste; terminal state; App Group."
 
       - name: Upload diagnostics
         if: always()
