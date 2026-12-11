@@ -79,6 +79,7 @@ jobs:
           python3 .buildkit/scripts/fix-operit2-hook-timeout.py
           python3 .buildkit/scripts/fix-operit2-paste-ios.py
           python3 .buildkit/scripts/fix-operit2-stale-chat.py
+          python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
 
           git diff --stat | tee diagnostics/fix-stat.txt
           git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
@@ -102,6 +103,8 @@ jobs:
               plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts; then
             echo "::error::stale chat still throws"; exit 1
           fi
+          grep -q 'operit_ios_pasted_text_send_fix' \
+            core/crates/runtime/application/src/services/ChatServiceCore.rs
 
       - name: Type-check the patched plugin package
         run: |
@@ -205,7 +208,7 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number 74 2>&1 | tee diagnostics/ios.log
+            --build-number 75 2>&1 | tee diagnostics/ios.log
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
@@ -255,7 +258,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 74. Fixes: pre-hook timeout; deleted conversations no longer blank plugin pages; iOS image paste; terminal state; App Group."
+            --notes "iOS 16.0, build 75. Fixes: long pasted text now reaches the model; pre-hook timeout; deleted conversations no longer blank plugin pages; iOS image paste; terminal state; App Group."
 
       - name: Upload diagnostics
         if: always()
