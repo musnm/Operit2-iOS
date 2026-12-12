@@ -28,9 +28,11 @@ Fix
    blur/dispose. A notification whose images differ from the last delivered
    signature goes straight to `onPasteImages`, so no menu is involved.
 
-Deduplication is by content signature, so refocusing the field or pasting twice
-does not stack duplicates. The earlier menu-time overlay is reverted in place so
-an already-patched tree upgrades cleanly.
+Deduplication is by delivered payload, using the fields
+`PastedImageAttachmentPayload` actually exposes (`fileSize` and
+`base64Content`); an earlier revision referenced a non-existent `bytes` field,
+which failed the Flutter build. The earlier menu-time overlay is reverted in
+place so an already-patched tree upgrades cleanly.
 """
 from __future__ import annotations
 
@@ -204,8 +206,15 @@ NEW_STATE_HEAD = """class _ChatPastedImageHandlerState extends State<ChatPastedI
     if (images.isEmpty) {
       return;
     }
+    // The payload carries encoded content, so identity is its size plus bytes.
     final signature = Object.hashAll(
-      images.map((image) => Object.hash(image.bytes.length, image.mimeType)),
+      images.map(
+        (image) => Object.hash(
+          image.fileSize,
+          image.mimeType,
+          image.base64Content.hashCode,
+        ),
+      ),
     );
     if (_lastClipboardSignature == signature) {
       return;
