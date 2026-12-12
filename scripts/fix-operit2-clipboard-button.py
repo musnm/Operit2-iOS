@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Add an explicit clipboard-image paste action to the attach menu.
+"""Add an explicit clipboard-image paste action and surface build failures.
 
-The iOS system edit menu never offers an image paste entry for a Flutter text
-field, so any fix that waits for that menu cannot work. This adds a deterministic
-`粘贴图片` item to the composer's attach menu that reads UIPasteboard directly and
-attaches the images through the existing `onPasteImages` path.
+Two things:
+
+1. The iOS system edit menu never offers an image paste entry for a Flutter text
+   field, so any fix that waits for that menu cannot work. This adds a
+   deterministic `粘贴图片` item to the composer's attach menu that reads
+   UIPasteboard directly and attaches the images through the existing
+   `onPasteImages` path.
+2. On build failure, print the real compiler error lines from
+   `diagnostics/ios.log` as `::error::` annotations so a failing build is
+   diagnosable without downloading artifacts.
 """
 from __future__ import annotations
 
@@ -15,6 +21,7 @@ HANDLER = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/c
 MENU = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatAttachmentMenuPopup.dart"
 CLASSIC = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart"
 AGENT = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/agent/AgentChatInputSection.dart"
+BUILD = REPO / "tools/build_scripts/build_flutter_ios.py"
 
 MARK = "operit_ios_clipboard_button_fix"
 
@@ -97,9 +104,37 @@ OLD_AGENT_CALL = "        onAttachFile: _runAttachmentAction(widget.onAttachFile
 NEW_AGENT_CALL = """        onAttachFile: _runAttachmentAction(widget.onAttachFile),
         onPasteClipboardImages: widget.onPasteImages,"""
 
+OLD_MAIN_GUARD = """if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)"""
+
+NEW_MAIN_GUARD = """if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except BaseException as error:  # operit_ios_clipboard_button_fix: surface the real failure
+        code = error.code if isinstance(error, SystemExit) else 1
+        if isinstance(error, SystemExit) and (code in (0, None)):
+            raise
+        print(f"error: {error}", file=sys.stderr)
+        try:
+            import pathlib
+            log = pathlib.Path("diagnostics/ios.log")
+            if log.is_file():
+                text = log.read_text(errors="replace")
+                for line in text.splitlines()[-800:]:
+                    stripped = line.strip()
+                    if any(key in stripped for key in ("Error:", "error:", "not found", "Exception", "FAILED", "Failed to")):
+                        print(f"::error file=diagnostics/ios.log::{stripped[:400]}")
+        except Exception:
+            pass
+        raise SystemExit(code if isinstance(code, int) else 1)"""
+
 
 def main() -> int:
-    for path in (HANDLER, MENU, CLASSIC, AGENT):
+    for path in (HANDLER, MENU, CLASSIC, AGENT, BUILD):
         if not path.is_file():
             raise SystemExit(f"missing {path}")
 
@@ -136,6 +171,12 @@ def main() -> int:
         if old not in source:
             raise SystemExit(f"{path.name}: attach-menu call not recognised")
         path.write_text(source.replace(old, new, 1))
+
+    build = BUILD.read_text()
+    if MARK not in build:
+        if OLD_MAIN_GUARD not in build:
+            raise SystemExit("build_flutter_ios.py: main guard not recognised")
+        BUILD.write_text(build.replace(OLD_MAIN_GUARD, NEW_MAIN_GUARD, 1))
 
     print("composer: explicit 粘贴图片 action reads the pasteboard directly")
     return 0
