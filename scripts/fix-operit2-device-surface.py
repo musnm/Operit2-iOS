@@ -76,7 +76,7 @@ OLD_TAIL = """          if (failure != null)
 
 NEW_TAIL = """          if (failure != null)
             SelectableText(
-              _statusDetail(context, failure),
+              _statusDetail(failure),
               style: theme.textTheme.bodySmall,
             ),
         ],
@@ -88,7 +88,7 @@ NEW_TAIL = """          if (failure != null)
   ///
   /// operit_ios_device_surface_fix: a missing native capability is a supported
   /// state on iOS, not an error to dump at the reader.
-  String _statusDetail(BuildContext context, Object failure) {
+  String _statusDetail(Object failure) {
     final hint = unsupportedHint;
     final raw = '$failure';
     if (hint != null && _isUnsupportedCapability(raw)) {
