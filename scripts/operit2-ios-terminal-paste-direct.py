@@ -120,7 +120,8 @@ OLD_CHANNEL = """  Future<Object?> _handleRuntimeChannelCall(MethodCall call) as
     return null;
   }"""
 NEW_CHANNEL = """  Future<Object?> _handleRuntimeChannelCall(MethodCall call) async {
-    // operit_ios_terminal_paste_direct: no automatic clipboard delivery.
+    // operit_ios_terminal_paste_direct: no automatic delivery. The legacy
+    // clipboardImagesChanged event is intentionally ignored; pasting is explicit.
     return null;
   }"""
 
