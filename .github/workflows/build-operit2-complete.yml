@@ -105,8 +105,12 @@ jobs:
             core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
           grep -q 'operit_ios_default_terminal_fix' \
             apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
-          grep -q 'operit_ios_paste_image_fix' \
+          grep -q 'operit_ios_clipboard_image_fix' \
             apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
+          if grep -q 'pasteFromClipboard' \
+              apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart; then
+            echo "::error::legacy menu-time paste overlay still present"; exit 1
+          fi
           grep -q 'operit_ios_stale_chat_fix' \
             plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts
           if grep -q 'if (chat === undefined) throw new Error' \
