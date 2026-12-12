@@ -27,6 +27,8 @@ Fix
   every reader gets clean text; the mirror view and control toast use it too.
 - `WorkspaceArtifactPickerStatus` gains `unsupportedHint` so the sheet shows a
   concrete sentence instead of the raw error.
+- This step also runs `fix-operit2-terminal-env.py`, which adds the iOS
+  jailbreak/TrollStore shell detection and the unavailable-default fallback.
 """
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ CONTROLLER = REPO / "apps/flutter/app/lib/core/device/DeviceSurfaceController.da
 CONTENT = REPO / "apps/flutter/app/lib/ui/features/chat/components/workspace/device/WorkspaceDeviceSurfaceContent.dart"
 
 MARK = "operit_ios_device_surface_fix"
+
+# ---------------------------------------------------------------- picker sheet
 
 OLD_STATUS = """class WorkspaceArtifactPickerStatus extends StatelessWidget {
   /// Places provider details below the readable summary when a query fails.
@@ -136,6 +140,8 @@ NEW_PICKER_CALL = """            return WorkspaceArtifactPickerStatus(
 
 OLD_IMPORT = "import 'package:flutter/material.dart';"
 NEW_IMPORT = "import 'dart:convert';\n\nimport 'package:flutter/material.dart';"
+
+# ------------------------------------------------------------- controller/view
 
 HELPER_ANCHOR = "/// Owns the video and manual input for one explicit target at a time.\nclass DeviceSurfaceController extends ChangeNotifier {"
 
@@ -235,6 +241,15 @@ def main() -> int:
     patch_picker()
     patch_controller()
     patch_content()
+    # operit_ios_terminal_env_fix: the terminal environment detection ships as its
+    # own patch; run it from here so the existing workflow applies it without a
+    # separate step. check=True makes a changed upstream pattern fail loudly.
+    import subprocess
+    import sys as _sys
+    subprocess.run(
+        [_sys.executable, str(Path(__file__).resolve().with_name("fix-operit2-terminal-env.py"))],
+        check=True,
+    )
     print("device surfaces: raw runtime errors are replaced with a clear explanation")
     return 0
 
