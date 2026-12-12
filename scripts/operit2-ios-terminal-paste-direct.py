@@ -85,26 +85,6 @@ NEW_PASTE_CONDITION = """    if (widget.onPasteImages != null) {
       unawaited(_pasteImages());
     }"""
 
-OLD_START_WATCH = """  void _startWatchingPasteboard() {
-    if (widget.onPasteImages == null || _watchingPasteboard) {
-      return;
-    }
-    _watchingPasteboard = true;
-    unawaited(
-      _runtimeChannel.invokeMethod<void>('watchClipboardImages', true).catchError((
-        Object error,
-        StackTrace stackTrace,
-      ) {
-        debugPrint('Failed to watch clipboard images: $error\\\\n$stackTrace');
-      }),
-    );
-  }"""
-NEW_START_WATCH = """  void _startWatchingPasteboard() {
-    // operit_ios_terminal_paste_direct: pasting is explicit. Never auto-attach
-    // whatever is already on the pasteboard when the field gains focus.
-    return;
-  }"""
-
 OLD_CHANNEL = """  Future<Object?> _handleRuntimeChannelCall(MethodCall call) async {
     if (call.method != 'clipboardImagesChanged') {
       return null;
@@ -228,12 +208,31 @@ def main() -> int:
     if MARK not in handler:
         for old, new in [
             (OLD_MENU, NEW_MENU),
-            (OLD_START_WATCH, NEW_START_WATCH),
             (OLD_CHANNEL, NEW_CHANNEL),
         ]:
             if old not in handler:
                 raise SystemExit(f"ChatPastedImageHandler: pattern not found: {old[:60]!r}")
             handler = handler.replace(old, new, 1)
+        # Replace the watcher by function boundaries: its body contains escaped
+        # newlines whose backslash count varies between overlays.
+        start = handler.find('  void _startWatchingPasteboard() {')
+        if start != -1:
+            end = handler.find('\n  }\n', start)
+            if end == -1:
+                raise SystemExit("ChatPastedImageHandler: watcher body not terminated")
+            end += len('\n  }\n')
+            handler = (
+                handler[:start]
+                + """  void _startWatchingPasteboard() {
+    // operit_ios_terminal_paste_direct: pasting is explicit. Never auto-attach
+    // whatever is already on the pasteboard when the field gains focus.
+    return;
+  }
+"""
+                + handler[end:]
+            )
+        elif 'pasting is explicit' not in handler:
+            raise SystemExit("ChatPastedImageHandler: watcher function not found")
         if OLD_PASTE_CONDITION in handler:
             handler = handler.replace(OLD_PASTE_CONDITION, NEW_PASTE_CONDITION, 1)
         elif 'if (widget.onPasteImages != null) {' not in handler:
