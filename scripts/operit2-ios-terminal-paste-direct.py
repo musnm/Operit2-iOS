@@ -228,13 +228,16 @@ def main() -> int:
     if MARK not in handler:
         for old, new in [
             (OLD_MENU, NEW_MENU),
-            (OLD_PASTE_CONDITION, NEW_PASTE_CONDITION),
             (OLD_START_WATCH, NEW_START_WATCH),
             (OLD_CHANNEL, NEW_CHANNEL),
         ]:
             if old not in handler:
                 raise SystemExit(f"ChatPastedImageHandler: pattern not found: {old[:60]!r}")
             handler = handler.replace(old, new, 1)
+        if OLD_PASTE_CONDITION in handler:
+            handler = handler.replace(OLD_PASTE_CONDITION, NEW_PASTE_CONDITION, 1)
+        elif 'if (widget.onPasteImages != null) {' not in handler:
+            raise SystemExit("ChatPastedImageHandler: paste cause branch not recognised")
         HANDLER.write_text(handler)
 
     profiles = PROFILES.read_text()
