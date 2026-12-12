@@ -89,6 +89,7 @@ jobs:
           python3 .buildkit/scripts/fix-operit2-paste-ios.py
           python3 .buildkit/scripts/fix-operit2-stale-chat.py
           python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
+          python3 .buildkit/scripts/fix-operit2-device-surface.py
 
           git diff --stat | tee diagnostics/fix-stat.txt
           git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
@@ -114,6 +115,12 @@ jobs:
           fi
           grep -q 'operit_ios_pasted_text_send_fix' \
             core/crates/runtime/application/src/services/ChatServiceCore.rs
+          grep -q 'operit_ios_device_surface_fix' \
+            apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspaceArtifactPicker.dart
+          grep -q 'watchClipboardImages' \
+            apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
+          grep -q 'clipboardImagesChanged' \
+            apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 
       - name: Type-check the patched plugin package
         run: |
@@ -267,7 +274,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 75. Fixes: long pasted text now reaches the model; pre-hook timeout; deleted conversations no longer blank plugin pages; iOS image paste; terminal state; App Group."
+            --notes "iOS 16.0, build 76. Fixes: iOS clipboard image paste; device-surface hint; long pasted text; pre-hook timeout; stale chat; terminal state; App Group."
 
       - name: Upload diagnostics
         if: always()
