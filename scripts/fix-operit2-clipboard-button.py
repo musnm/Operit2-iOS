@@ -11,8 +11,8 @@ Two things:
 2. On build failure, print the real compiler error lines from
    `diagnostics/ios.log` as `::error::` annotations so a failing build is
    diagnosable without downloading artifacts.
-3. Chain the guest-memory and browser hardening patches so the existing workflow
-   applies them without new steps.
+3. Run every `operit2-ios-*.py` patch in this directory (guest memory, browser
+   hardening, direct paste, ...), so new iOS patches are picked up automatically.
 """
 from __future__ import annotations
 
@@ -180,14 +180,13 @@ def main() -> int:
             raise SystemExit("build_flutter_ios.py: main guard not recognised")
         BUILD.write_text(build.replace(OLD_MAIN_GUARD, NEW_MAIN_GUARD, 1))
 
-    # Guest memory adaptivity and browser JS hardening ship as their own patches.
+    # Run every iOS patch placed beside this script, so new ones need no chain edit.
+    import glob
     import subprocess
     import sys as _sys
-    for tool in ("operit2-ios-guest-memory.py", "operit2-ios-browser-safe-js.py"):
-        subprocess.run(
-            [_sys.executable, str(Path(__file__).resolve().with_name(tool))],
-            check=True,
-        )
+    here = Path(__file__).resolve().parent
+    for tool in sorted(glob.glob(str(here / "operit2-ios-*.py"))):
+        subprocess.run([_sys.executable, tool], check=True)
 
     print("composer: explicit 粘贴图片 action reads the pasteboard directly")
     return 0
