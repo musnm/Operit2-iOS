@@ -71,13 +71,23 @@ def patch(path: Path, old: str, new: str, label: str) -> bool:
 
 def main() -> int:
     changed = patch(LIB, OLD_SPEC, NEW_SPEC, "terminal lib systemShell")
-    changed |= patch(IOS_TERM, OLD_PROBE, NEW_PROBE, "ios terminal probe")
-    # Verify our replacement landed (other specs keep their own controlling-TTY
-    # flags, so a global grep would be wrong here).
+
+    # terminal.rs::new() may already have been rewritten by
+    # fix-operit2-terminal-env.py (roothide-aware detection + no-TTY probe),
+    # which this build kit runs earlier. In that case the probe fix is already
+    # covered and must not be re-applied.
+    term_src = IOS_TERM.read_text()
+    if MARK in term_src or 'operit_ios_terminal_env_fix' in term_src:
+        print("ios terminal probe: already handled by terminal-env detection")
+    elif OLD_PROBE in term_src:
+        changed |= patch(IOS_TERM, OLD_PROBE, NEW_PROBE, "ios terminal probe")
+    else:
+        raise SystemExit("ios terminal probe: neither original nor patched form found")
+
+    # Verify our lib.rs replacement landed (other specs keep their own
+    # controlling-TTY flags, so a global grep would be wrong here).
     if NEW_SPEC not in LIB.read_text():
         raise SystemExit("systemShell patch did not apply")
-    if NEW_PROBE not in IOS_TERM.read_text():
-        raise SystemExit("ios terminal probe patch did not apply")
     print("system terminal profile enabled" if changed else "nothing to do")
     return 0
 
