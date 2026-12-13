@@ -81,3 +81,14 @@ out.mkdir(exist_ok=True)
     'modified_files': changes,
 }, indent=2) + '\n')
 print('Applied iOS 16.0 source overlay:', *changes, sep='\n  ')
+
+# operit_ios_buildkit_hooks: run additional patches that are not separate
+# workflow steps — the workspace execution overlay and the iOS "system"
+# terminal profile fix. Each script is idempotent (marker guarded).
+import subprocess as _subprocess
+import sys as _sys
+
+for _name in ('operit2-ios-execution-overlay.py',
+              'operit2-ios-terminal-system-profile.py'):
+    _script = Path(__file__).resolve().parent / _name
+    _subprocess.run([_sys.executable, str(_script)], check=True)
