@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Ordered defect-fix pipeline for the iOS 16 build.
-# Runs every source patch, then asserts each marker landed. Any failure names the
-# exact command via the ERR trap so the CI log pinpoints it.
 set -euo pipefail
 trap 'rc=$?; echo "::error::defect-fixes failed (rc=$rc) at line $LINENO: $BASH_COMMAND"' ERR
 
@@ -16,6 +14,7 @@ python3 .buildkit/scripts/fix-operit2-device-surface.py
 python3 .buildkit/scripts/operit2-ios-execution-overlay.py
 python3 .buildkit/scripts/operit2-ios-guest-rlimit.py
 python3 .buildkit/scripts/operit2-ios-guest-fork.py
+python3 .buildkit/scripts/operit2-ios-guest-pump.py
 
 git diff --stat | tee diagnostics/fix-stat.txt
 git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin hosts > diagnostics/fixes.patch
@@ -69,5 +68,7 @@ grep -q 'operit_ios_guest_fork_fix' \
 grep -q 'operit_ios_guest_fork_fix' \
   hosts/ios/linux-runtime/src/runtime/process/lifecycle.cpp
 grep -q 'case 58:' hosts/ios/linux-runtime/src/linux/syscalls.cpp
+# Guest pump budget (UI responsiveness).
+grep -q 'operit_ios_guest_pump_fix' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 
 echo "All defect fixes applied and verified"
