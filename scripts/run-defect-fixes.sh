@@ -15,6 +15,7 @@ python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
 python3 .buildkit/scripts/fix-operit2-device-surface.py
 python3 .buildkit/scripts/operit2-ios-execution-overlay.py
 python3 .buildkit/scripts/operit2-ios-guest-rlimit.py
+python3 .buildkit/scripts/operit2-ios-guest-fork.py
 
 git diff --stat | tee diagnostics/fix-stat.txt
 git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin hosts > diagnostics/fixes.patch
@@ -62,5 +63,11 @@ grep -q 'operit_ios_guest_nofile_fix' \
   hosts/ios/linux-runtime/src/linux/process/resource_limits.cpp
 grep -q 'operit_ios_guest_nofile_fix' \
   hosts/ios/linux-runtime/src/linux/process/resource_limits.h
+# Guest fork/exec (vfork + CLONE_PIDFD).
+grep -q 'operit_ios_guest_fork_fix' \
+  hosts/ios/linux-runtime/src/linux/syscall_process.cpp
+grep -q 'operit_ios_guest_fork_fix' \
+  hosts/ios/linux-runtime/src/runtime/process/lifecycle.cpp
+grep -q 'case 58:' hosts/ios/linux-runtime/src/linux/syscalls.cpp
 
 echo "All defect fixes applied and verified"
