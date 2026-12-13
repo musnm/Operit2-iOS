@@ -14,9 +14,10 @@ python3 .buildkit/scripts/fix-operit2-stale-chat.py
 python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
 python3 .buildkit/scripts/fix-operit2-device-surface.py
 python3 .buildkit/scripts/operit2-ios-execution-overlay.py
+python3 .buildkit/scripts/operit2-ios-guest-rlimit.py
 
 git diff --stat | tee diagnostics/fix-stat.txt
-git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
+git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin hosts > diagnostics/fixes.patch
 test -s diagnostics/fixes.patch
 
 grep -q 'operit_ios_hook_timeout_fix' \
@@ -56,5 +57,10 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Exe
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_terminal_env_fix' hosts/ios/src/terminal.rs
+# Guest file-descriptor limit.
+grep -q 'operit_ios_guest_nofile_fix' \
+  hosts/ios/linux-runtime/src/linux/process/resource_limits.cpp
+grep -q 'operit_ios_guest_nofile_fix' \
+  hosts/ios/linux-runtime/src/linux/process/resource_limits.h
 
 echo "All defect fixes applied and verified"
