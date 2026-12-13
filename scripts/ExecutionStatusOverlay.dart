@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Always-on execution status block for the Workspace panel.
+/// Always-visible execution status strip for the Workspace panel.
 ///
-/// Mirrors the Minis tool block: a full-width strip pinned to the bottom while
-/// anything runs, header row with spinner + session count + elapsed time, and it
-/// disappears by itself when nothing is executing. It never intercepts touches.
+/// 常显版：无论是否有终端会话都会显示。忙碌时显示 spinner + 会话数 + 计时；
+/// 空闲时显示“终端空闲 · 就绪”。Never intercepts touches.
 class ExecutionStatusOverlay extends StatefulWidget {
   const ExecutionStatusOverlay({
     super.key,
@@ -29,7 +28,7 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
+      if (!mounted || !widget.active) return;
       setState(() => _elapsed += const Duration(seconds: 1));
     });
   }
@@ -56,10 +55,10 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.active) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final width = MediaQuery.of(context).size.width - 16;
+    final active = widget.active;
     return IgnorePointer(
       child: SizedBox(
         width: width < 0 ? 0 : width,
@@ -76,25 +75,34 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
             children: [
               Row(
                 children: [
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  if (active)
+                    const SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(Icons.terminal, size: 14, color: colors.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '执行中 · 终端会话 ${widget.sessionCount}',
+                      active
+                          ? '执行中 · 终端会话 ${widget.sessionCount}'
+                          : '终端空闲 · 就绪',
                       style: const TextStyle(
                           fontSize: 12, fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Text(_elapsedText, style: const TextStyle(fontSize: 11)),
+                  if (active)
+                    Text(_elapsedText, style: const TextStyle(fontSize: 11)),
                 ],
               ),
               const SizedBox(height: 4),
-              Text('已运行：$_elapsedText', style: const TextStyle(fontSize: 11)),
+              Text(
+                active ? '已运行：$_elapsedText' : '系统 /bin/sh 与 ARM64 沙盒可用',
+                style: const TextStyle(fontSize: 11),
+              ),
             ],
           ),
         ),
