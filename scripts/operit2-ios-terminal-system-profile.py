@@ -72,8 +72,12 @@ def patch(path: Path, old: str, new: str, label: str) -> bool:
 def main() -> int:
     changed = patch(LIB, OLD_SPEC, NEW_SPEC, "terminal lib systemShell")
     changed |= patch(IOS_TERM, OLD_PROBE, NEW_PROBE, "ios terminal probe")
-    if '!cfg!(target_os = "macos")' in LIB.read_text():
-        raise SystemExit("systemShell still forces controlling TTY")
+    # Verify our replacement landed (other specs keep their own controlling-TTY
+    # flags, so a global grep would be wrong here).
+    if NEW_SPEC not in LIB.read_text():
+        raise SystemExit("systemShell patch did not apply")
+    if NEW_PROBE not in IOS_TERM.read_text():
+        raise SystemExit("ios terminal probe patch did not apply")
     print("system terminal profile enabled" if changed else "nothing to do")
     return 0
 
