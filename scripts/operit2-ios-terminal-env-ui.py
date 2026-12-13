@@ -37,7 +37,7 @@ ENV_METHOD = """  /// Reads the host's registered terminal implementations and t
     setState(() => _environmentLoading = true);
     try {
       final info = await widget.clients.servicesRuntimeTerminalService
-          .terminalInfo();
+          .terminalInfo(targetNodeId: null);
       if (!mounted) {
         return;
       }
