@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Add the bottom-left execution pill to the Workspace panel.
+"""Add the always-on execution status block to the Workspace panel.
 
-The overlay is anchored above the bottom safe area inside the workspace, collapsed
-by default, tap to expand, and hidden while nothing runs. Only the pill accepts
-touches, so nothing else in the workspace is blocked.
+Runs after the defect-fix scripts (which rewrite WorkspacePanel), then applies the
+iOS "system" terminal profile patch so both land in one ordered step. Idempotent.
 """
 from __future__ import annotations
 
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path.cwd()
@@ -25,9 +26,10 @@ OLD_BODY = """      child: _buildWorkspaceLayout(),
 NEW_BODY = """      child: Stack(
         children: [
           _buildWorkspaceLayout(),
-          // operit_ios_execution_overlay: bottom-left, above the safe area only.
+          // operit_ios_execution_overlay: full-width status strip, above the safe area.
           Positioned(
             left: 8,
+            right: 8,
             bottom: 8 + MediaQuery.of(context).padding.bottom,
             child: ExecutionStatusOverlay(
               active: _terminalSessionEntries.isNotEmpty,
@@ -39,7 +41,7 @@ NEW_BODY = """      child: Stack(
     );"""
 
 
-def main() -> int:
+def install_overlay() -> None:
     if not PANEL.is_file() or not SOURCE.is_file():
         raise SystemExit("missing panel or overlay source")
     TARGET.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +50,7 @@ def main() -> int:
     source = PANEL.read_text()
     if MARK in source:
         print("execution overlay already installed")
-        return 0
+        return
     if OLD_IMPORT not in source:
         raise SystemExit("WorkspacePanel: material import not found")
     source = source.replace(OLD_IMPORT, NEW_IMPORT, 1)
@@ -56,7 +58,14 @@ def main() -> int:
         raise SystemExit("WorkspacePanel: build body shape not recognised")
     source = source.replace(OLD_BODY, NEW_BODY, 1)
     PANEL.write_text(source)
-    print("workspace: bottom-left execution overlay installed")
+    print("workspace: execution status overlay installed")
+
+
+def main() -> int:
+    install_overlay()
+    # System /bin/sh terminal profile: no TIOCSCTTY on Apple sandbox hosts.
+    sibling = Path(__file__).resolve().parent / "operit2-ios-terminal-system-profile.py"
+    subprocess.run([sys.executable, str(sibling)], check=True)
     return 0
 
 
