@@ -49,12 +49,12 @@ grep -q 'watchClipboardImages' apps/flutter/app/ios/Runner/AppleRuntimeChannel.s
 grep -q 'clipboardImagesChanged' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 
-# Executive overlay + system terminal profile.
+# Execution overlay + system terminal profile.
 grep -q 'operit_ios_execution_overlay' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
-grep -q 'operit_ios_system_terminal_fix' hosts/ios/src/terminal.rs
+grep -q 'operit_ios_terminal_env_fix' hosts/ios/src/terminal.rs
 
 echo "All defect fixes applied and verified"
