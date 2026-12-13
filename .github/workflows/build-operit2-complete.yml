@@ -90,6 +90,7 @@ jobs:
           python3 .buildkit/scripts/fix-operit2-stale-chat.py
           python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
           python3 .buildkit/scripts/fix-operit2-device-surface.py
+          python3 .buildkit/scripts/operit2-ios-execution-overlay.py
 
           git diff --stat | tee diagnostics/fix-stat.txt
           git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
@@ -125,6 +126,12 @@ jobs:
             apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
           grep -q 'clipboardImagesChanged' \
             apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
+
+          # execution overlay: installed into WorkspacePanel + component present
+          grep -q 'operit_ios_execution_overlay' \
+            apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
+          test -f \
+            apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
 
       - name: Type-check the patched plugin package
         run: |
@@ -278,7 +285,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 76. Fixes: iOS clipboard image paste; device-surface hint; long pasted text; pre-hook timeout; stale chat; terminal state; App Group."
+            --notes "iOS 16.0, build 76. Fixes: iOS clipboard image paste; device-surface hint; long pasted text; pre-hook timeout; stale chat; terminal state; system /bin/sh terminal profile (no TIOCSCTTY); workspace execution overlay; App Group."
 
       - name: Upload diagnostics
         if: always()
