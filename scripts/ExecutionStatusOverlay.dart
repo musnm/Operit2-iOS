@@ -1,24 +1,20 @@
-// ignore_for_file: file_names
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Bottom-left execution pill that never covers the status bar or the composer.
+/// Always-on execution status block for the Workspace panel.
 ///
-/// operit_ios_execution_overlay: anchored inside the workspace, above the bottom
-/// safe area, collapsed by default, tap to expand, hidden while idle. Only the
-/// pill itself accepts touches; the rest of the overlay ignores the pointer.
+/// Mirrors the Minis tool block: a full-width strip pinned to the bottom while
+/// anything runs, header row with spinner + session count + elapsed time, and it
+/// disappears by itself when nothing is executing. It never intercepts touches.
 class ExecutionStatusOverlay extends StatefulWidget {
   const ExecutionStatusOverlay({
     super.key,
     required this.active,
-    required this.sessionCount,
+    this.sessionCount = 0,
   });
 
-  /// Whether anything is currently executing in this workspace.
   final bool active;
-
-  /// Number of live terminal sessions backing the indicator.
   final int sessionCount;
 
   @override
@@ -26,26 +22,23 @@ class ExecutionStatusOverlay extends StatefulWidget {
 }
 
 class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
-  bool _expanded = false;
-  DateTime? _startedAt;
   Timer? _ticker;
   Duration _elapsed = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    if (widget.active) {
-      _begin();
-    }
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _elapsed += const Duration(seconds: 1));
+    });
   }
 
   @override
-  void didUpdateWidget(ExecutionStatusOverlay oldWidget) {
+  void didUpdateWidget(covariant ExecutionStatusOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !oldWidget.active) {
-      _begin();
-    } else if (!widget.active && oldWidget.active) {
-      _stop();
+    if (oldWidget.active && !widget.active) {
+      _elapsed = Duration.zero;
     }
   }
 
@@ -55,94 +48,57 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
     super.dispose();
   }
 
-  void _begin() {
-    _startedAt = DateTime.now();
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _elapsed = DateTime.now().difference(_startedAt!);
-      });
-    });
-  }
-
-  void _stop() {
-    _ticker?.cancel();
-    _ticker = null;
-    _startedAt = null;
-    _elapsed = Duration.zero;
-    _expanded = false;
-  }
-
   String get _elapsedText {
-    final seconds = _elapsed.inSeconds;
-    if (seconds < 60) {
-      return '${seconds}s';
-    }
-    return '${seconds ~/ 60}m${seconds % 60}s';
+    final s = _elapsed.inSeconds;
+    if (s < 60) return '${s}s';
+    return '${s ~/ 60}m${s % 60}s';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.active) {
-      return const SizedBox.shrink();
-    }
-    final colors = Theme.of(context).colorScheme;
-    final count = widget.sessionCount;
+    if (!widget.active) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final width = MediaQuery.of(context).size.width - 16;
     return IgnorePointer(
-      ignoring: false,
-      child: Material(
-        elevation: 3,
-        borderRadius: BorderRadius.circular(16),
-        color: colors.surfaceContainerHighest,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: _expanded
-                ? _expandedBody(colors, count)
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '执行中 · $count · $_elapsedText',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ],
+      child: SizedBox(
+        width: width < 0 ? 0 : width,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '执行中 · 终端会话 ${widget.sessionCount}',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(_elapsedText, style: const TextStyle(fontSize: 11)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('已运行：$_elapsedText', style: const TextStyle(fontSize: 11)),
+            ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _expandedBody(ColorScheme colors, int count) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('执行中', style: TextStyle(fontSize: 12, color: colors.primary)),
-        const SizedBox(height: 4),
-        Text('终端会话：$count', style: const TextStyle(fontSize: 12)),
-        Text('已运行：$_elapsedText', style: const TextStyle(fontSize: 12)),
-        const SizedBox(height: 2),
-        Text(
-          '点按收起',
-          style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant),
-        ),
-      ],
     );
   }
 }
