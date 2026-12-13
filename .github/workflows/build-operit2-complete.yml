@@ -31,6 +31,7 @@ jobs:
           repository: AAswordman/Operit2
           ref: ${{ github.event.inputs.source_ref || 'f350c2314e04a58ee299bb00bb7af068260fe7fa' }}
           persist-credentials: false
+          show-progress: false
       - name: Install rootfs build tools
         run: |
           sudo apt-get update
@@ -67,6 +68,7 @@ jobs:
           repository: AAswordman/Operit2
           ref: ${{ github.event.inputs.source_ref || 'f350c2314e04a58ee299bb00bb7af068260fe7fa' }}
           persist-credentials: false
+          show-progress: false
 
       - name: Checkout build kit
         uses: actions/checkout@v4
@@ -74,6 +76,7 @@ jobs:
           repository: musnm/Operit2-iOS
           path: .buildkit
           persist-credentials: false
+          show-progress: false
 
       - name: Apply iOS 16 compatibility overlay
         run: |
@@ -82,56 +85,7 @@ jobs:
           python3 .buildkit/scripts/prepare-operit2-ios16.py
 
       - name: Apply defect fixes
-        run: |
-          set -euo pipefail
-          python3 .buildkit/scripts/fix-operit2-ui-defects.py
-          python3 .buildkit/scripts/fix-operit2-hook-timeout.py
-          python3 .buildkit/scripts/fix-operit2-paste-ios.py
-          python3 .buildkit/scripts/fix-operit2-stale-chat.py
-          python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
-          python3 .buildkit/scripts/fix-operit2-device-surface.py
-          python3 .buildkit/scripts/operit2-ios-execution-overlay.py
-
-          git diff --stat | tee diagnostics/fix-stat.txt
-          git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin > diagnostics/fixes.patch
-          test -s diagnostics/fixes.patch
-
-          grep -q 'operit_ios_hook_timeout_fix' \
-            core/crates/runtime/application/src/plugins/toolpkg/ToolPkgPreHookTimeout.rs
-          if grep -q 'return Err(manager.reportToolPkgHookTimeout' \
-              core/crates/runtime/application/src/plugins/toolpkg/ToolPkgPreHookTimeout.rs; then
-            echo "::error::pre-hook timeout still aborts the turn"; exit 1
-          fi
-          grep -q 'operit_ios_terminal_state_fix' \
-            core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs
-          grep -q 'operit_ios_default_terminal_fix' \
-            apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
-          grep -q 'operit_ios_clipboard_image_fix' \
-            apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
-          if grep -q 'pasteFromClipboard' \
-              apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart; then
-            echo "::error::legacy menu-time paste overlay still present"; exit 1
-          fi
-          grep -q 'operit_ios_stale_chat_fix' \
-            plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts
-          if grep -q 'if (chat === undefined) throw new Error' \
-              plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts; then
-            echo "::error::stale chat still throws"; exit 1
-          fi
-          grep -q 'operit_ios_pasted_text_send_fix' \
-            core/crates/runtime/application/src/services/ChatServiceCore.rs
-          grep -q 'operit_ios_device_surface_fix' \
-            apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspaceArtifactPicker.dart
-          grep -q 'watchClipboardImages' \
-            apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
-          grep -q 'clipboardImagesChanged' \
-            apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
-
-          # execution overlay: installed into WorkspacePanel + component present
-          grep -q 'operit_ios_execution_overlay' \
-            apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
-          test -f \
-            apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
+        run: bash .buildkit/scripts/run-defect-fixes.sh
 
       - name: Type-check the patched plugin package
         run: |
@@ -285,7 +239,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0, build 76. Fixes: iOS clipboard image paste; device-surface hint; long pasted text; pre-hook timeout; stale chat; terminal state; system /bin/sh terminal profile (no TIOCSCTTY); workspace execution overlay; App Group."
+            --notes "iOS 16.0. Fixes: clipboard image paste; device-surface hint; pasted text; pre-hook timeout; stale chat; terminal state; default terminal switch; system /bin/sh terminal profile (no TIOCSCTTY + jbroot shell); workspace execution status strip; App Group."
 
       - name: Upload diagnostics
         if: always()
