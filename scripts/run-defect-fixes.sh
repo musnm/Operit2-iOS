@@ -19,6 +19,7 @@ operit2-ios-paste-any.py
 operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
 operit2-ios-tool-feed.py
+operit2-ios-tool-sheet.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
@@ -77,6 +78,15 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Exe
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
+# ToolLiveSheet: single-call detail (+ pager), Agent task-detail header, per-kind
+# output blocks, and the stop / sub-agent controls.
+grep -q 'buildOutputBlocks' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
+grep -q 'Agent 任务详情' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
+grep -q 'ToolKindCatalog' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 grep -q 'operit_ios_tool_feed_bridge' \
   apps/flutter/app/lib/ui/features/chat/components/part/ToolCallResultMergeRender.dart
 grep -q 'operit_ios_tool_feed_bridge' \
@@ -85,7 +95,17 @@ grep -q 'operit_ios_tool_live_wire' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart
 grep -q 'operit_ios_tool_live_wire' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/agent/AgentChatInputSection.dart
+# Bar visible for the whole run (driven by `processing`) + stop wired to cancel.
+grep -q 'active: processing' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart
+grep -q 'onStop: widget.onCancelMessage' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart
+grep -q 'onStop: widget.onCancelMessage' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/agent/AgentChatInputSection.dart
 grep -q 'pasteboardImagesPasted' apps/flutter/app/ios/Runner/AppDelegate.swift
+# [req-I] image-only clipboard offers a tappable Paste via canPerformAction swizzle.
+grep -q 'canPerformAction:withSender:' apps/flutter/app/ios/Runner/AppDelegate.swift
+grep -q '_operit_canPerformAction' apps/flutter/app/ios/Runner/AppDelegate.swift
 grep -q 'operit_ios_paste_native' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 grep -q 'operit_ios_paste_native' \
