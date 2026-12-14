@@ -11,6 +11,7 @@ fix-operit2-hook-timeout.py
 fix-operit2-paste-ios.py
 fix-operit2-stale-chat.py
 fix-operit2-pasted-text-send.py
+operit2-ios-globguard.py
 fix-operit2-clipboard-button.py
 fix-operit2-terminal-env.py
 fix-operit2-device-surface.py
