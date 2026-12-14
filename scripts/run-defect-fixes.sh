@@ -11,6 +11,8 @@ python3 .buildkit/scripts/fix-operit2-paste-ios.py
 python3 .buildkit/scripts/fix-operit2-stale-chat.py
 python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
 python3 .buildkit/scripts/fix-operit2-device-surface.py
+python3 .buildkit/scripts/operit2-ios-paste-any.py
+python3 .buildkit/scripts/operit2-ios-presentation.py
 python3 .buildkit/scripts/operit2-ios-execution-overlay.py
 python3 .buildkit/scripts/operit2-ios-guest-rlimit.py
 python3 .buildkit/scripts/operit2-ios-guest-fork.py
@@ -70,5 +72,10 @@ grep -q 'operit_ios_guest_fork_fix' \
 grep -q 'case 58:' hosts/ios/linux-runtime/src/linux/syscalls.cpp
 # Guest pump budget (UI responsiveness).
 grep -q 'operit_ios_guest_pump_fix' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
+# Paste-any + presentation envelope.
+grep -q 'operit_ios_paste_any_fix' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
+grep -q 'operit_ios_presentation_fix' \
+  apps/flutter/app/lib/ui/features/packages/screens/ToolPkgUiLauncherScreen.dart
 
 echo "All defect fixes applied and verified"
