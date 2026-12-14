@@ -5,13 +5,20 @@ Targets:
   * ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart
   * ui/features/chat/components/style/input/agent/AgentChatInputSection.dart
 
-The bar is inserted into the Column whose children hold the composer, directly
-above the input card, and only when a chat is open (`widget.currentChatId != null`).
-Its feed is resolved per current chat id via ToolCallFeedBridge.feedFor(). Opening
-the bar shows ToolLiveSheetView in a scroll-controlled modal bottom sheet.
+The bar is inserted into the Column that holds the composer, directly above the
+input card, and only when a chat is open (`widget.currentChatId != null`). This
+keeps the floating live-tool UI inside the conversation only — it is never
+mounted on WorkspacePanel and therefore never appears on the home / workspace
+page.
 
-Idempotent (marker `operit_ios_tool_live_wire`); a missing anchor is skipped with a
-printed reason, never fatal.
+Visibility is driven by the composer's `processing` flag (run lifecycle) so the
+capsule stays put across the whole agent turn instead of flickering between two
+consecutive tool calls. Tapping opens [ToolLiveSheet] in a *non-full-screen*
+modal sheet (≈72% height, drag-to-dismiss, close X). The stop button is wired to
+the composer's `onCancelMessage`.
+
+Idempotent (marker `operit_ios_tool_live_wire`); a missing anchor is skipped with
+a printed reason, never fatal.
 """
 from __future__ import annotations
 
@@ -32,6 +39,7 @@ IMPORT_ANCHOR = "import '../common/InputProcessingStatusLane.dart';\n"
 IMPORT_ADD = (
     "import '../../../workspace/execution/ToolCallFeedBridge.dart';\n"
     "import '../../../workspace/execution/ToolLiveBar.dart';\n"
+    "import '../../../workspace/execution/ToolLiveSheet.dart';\n"
 )
 
 BAR_ANCHOR = (
@@ -44,12 +52,17 @@ BAR_BLOCK = (
     "              if (widget.currentChatId != null)\n"
     "                ToolLiveBar(\n"
     "                  feed: ToolCallFeedBridge.feedFor(widget.currentChatId!),\n"
+    "                  active: processing,\n"
+    "                  onStop: widget.onCancelMessage,\n"
     "                  onOpen: () {\n"
     "                    showModalBottomSheet<void>(\n"
     "                      context: context,\n"
     "                      isScrollControlled: true,\n"
-    "                      builder: (_) => ToolLiveSheetView(\n"
+    "                      useSafeArea: true,\n"
+    "                      backgroundColor: Colors.transparent,\n"
+    "                      builder: (_) => ToolLiveSheet(\n"
     "                        feed: ToolCallFeedBridge.feedFor(widget.currentChatId!),\n"
+    "                        onStop: widget.onCancelMessage,\n"
     "                      ),\n"
     "                    );\n"
     "                  },\n"
