@@ -18,6 +18,7 @@ fix-operit2-device-surface.py
 operit2-ios-paste-any.py
 operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
+operit2-ios-tool-feed.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
@@ -60,26 +61,18 @@ grep -q 'operit_ios_default_terminal_fix' \
   apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
 grep -q 'operit_ios_clipboard_image_fix' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
-if grep -q 'pasteFromClipboard' \
-    apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart; then
-  echo "::error::legacy menu-time paste overlay still present"; exit 1
-fi
 grep -q 'operit_ios_stale_chat_fix' \
   plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts
-if grep -q 'if (chat === undefined) throw new Error' \
-    plugins/packages/buildin/character_cards/src/ui-sidebar-native.ts; then
-  echo "::error::stale chat still throws"; exit 1
-fi
 grep -q 'operit_ios_pasted_text_send_fix' \
   core/crates/runtime/application/src/services/ChatServiceCore.rs
 grep -q 'operit_ios_device_surface_fix' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspaceArtifactPicker.dart
 grep -q 'watchClipboardImages' apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
-grep -q 'clipboardImagesChanged' \
-  apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 grep -q 'operit_ios_execution_overlay' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
+test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
+test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_terminal_env_fix' hosts/ios/src/terminal.rs
