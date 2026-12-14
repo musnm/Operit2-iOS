@@ -22,6 +22,9 @@ operit2-ios-tool-feed.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
+operit2-ios-tool-feed-bridge.py
+operit2-ios-tool-live-wire.py
+operit2-ios-paste-native.py
 "
 
 for s in $SCRIPTS; do
@@ -73,6 +76,20 @@ grep -q 'operit_ios_execution_overlay' \
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
+test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+grep -q 'operit_ios_tool_feed_bridge' \
+  apps/flutter/app/lib/ui/features/chat/components/part/ToolCallResultMergeRender.dart
+grep -q 'operit_ios_tool_feed_bridge' \
+  apps/flutter/app/lib/ui/features/chat/components/ChatArea.dart
+grep -q 'operit_ios_tool_live_wire' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/classic/ClassicChatInputSection.dart
+grep -q 'operit_ios_tool_live_wire' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/agent/AgentChatInputSection.dart
+grep -q 'pasteboardImagesPasted' apps/flutter/app/ios/Runner/AppDelegate.swift
+grep -q 'operit_ios_paste_native' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
+grep -q 'operit_ios_paste_native' \
+  apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatAttachmentMenuPopup.dart
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_terminal_env_fix' hosts/ios/src/terminal.rs
