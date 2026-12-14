@@ -3,13 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: 'Upstream AAswordman/Operit2 ref (commit SHA or tag)'
+        description: "Upstream AAswordman/Operit2 ref: 'latest' (newest release), a tag, or a commit SHA"
         required: false
-        default: 'f350c2314e04a58ee299bb00bb7af068260fe7fa'
+        default: 'latest'
       build_number:
         description: 'CFBundleVersion (integer)'
         required: false
-        default: '76'
+        default: '94'
 permissions:
   contents: write
   actions: read
@@ -25,11 +25,22 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Resolve upstream ref
+        run: |
+          set -euo pipefail
+          REQ="${{ github.event.inputs.source_ref || 'latest' }}"
+          if [ "$REQ" = "latest" ]; then
+            REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+              https://api.github.com/repos/AAswordman/Operit2/releases/latest \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+          fi
+          echo "OPERIT_SOURCE_REF=$REQ" >> "$GITHUB_ENV"
+          echo "Using upstream ref: $REQ"
       - name: Checkout Operit2
         uses: actions/checkout@v4
         with:
           repository: AAswordman/Operit2
-          ref: ${{ github.event.inputs.source_ref || 'f350c2314e04a58ee299bb00bb7af068260fe7fa' }}
+          ref: ${{ env.OPERIT_SOURCE_REF }}
           persist-credentials: false
           show-progress: false
       - name: Install rootfs build tools
@@ -62,11 +73,23 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Resolve upstream ref
+        run: |
+          set -euo pipefail
+          REQ="${{ github.event.inputs.source_ref || 'latest' }}"
+          if [ "$REQ" = "latest" ]; then
+            REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+              https://api.github.com/repos/AAswordman/Operit2/releases/latest \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+          fi
+          echo "OPERIT_SOURCE_REF=$REQ" >> "$GITHUB_ENV"
+          echo "Using upstream ref: $REQ"
+
       - name: Checkout Operit2
         uses: actions/checkout@v4
         with:
           repository: AAswordman/Operit2
-          ref: ${{ github.event.inputs.source_ref || 'f350c2314e04a58ee299bb00bb7af068260fe7fa' }}
+          ref: ${{ env.OPERIT_SOURCE_REF }}
           persist-credentials: false
           show-progress: false
 
@@ -189,7 +212,7 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number ${{ github.event.inputs.build_number || '76' }} 2>&1 | tee diagnostics/ios.log
+            --build-number ${{ github.event.inputs.build_number || '94' }} 2>&1 | tee diagnostics/ios.log
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
@@ -239,7 +262,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0. Fixes: clipboard image paste; device-surface hint; pasted text; pre-hook timeout; stale chat; terminal state; default terminal switch; system /bin/sh terminal profile (no TIOCSCTTY + jbroot shell); workspace execution status strip; App Group."
+            --notes "iOS 16.0 · upstream ${OPERIT_SOURCE_REF}. Fixes: system /bin/sh terminal profile; guest NOFILE 8192; guest vfork+CLONE_PIDFD (make/clang); arm64 pump budget (UI responsive); always-on execution status strip; clipboard paste; pre-hook timeout; stale chat; App Group."
 
       - name: Upload diagnostics
         if: always()
