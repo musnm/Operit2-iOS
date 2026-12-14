@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Install the tool-call -> feed bridge and wire it into the tool renderers.
 
-Stage 1 (already merged) shipped ToolCallFeed + ToolLiveBar. This script adds the
-missing link: `ToolCallFeedBridge.dart`, plus a *minimal* wiring patch that makes
-the existing tool-call rendering component feed real status into the per-chat
-feed.
+Ships `ToolCallFeedBridge.dart`, plus a *minimal* wiring patch that makes the
+existing tool-call rendering component feed real status + rich detail into the
+per-chat feed, and makes ChatArea announce the active chat.
 
 Tolerant / idempotent by design:
   * the bridge file is copied into the app lib;
@@ -36,23 +35,35 @@ WIRE_ANCHOR = (
 
 WIRE_BLOCK = (
     "      // operit_ios_tool_feed_bridge: mirror this rendered tool call into the\n"
-    "      // live feed so the composer's ToolLiveBar reflects real status.\n"
+    "      // live feed so the composer's ToolLiveBar reflects real status + detail.\n"
     "      {\n"
     "        final bridgeId = call.node.callId ?? rowKey;\n"
+    "        final bridgeLabel = call.node.display?.labelFor(\n"
+    "          Localizations.localeOf(context),\n"
+    "          call.node.toolName,\n"
+    "        );\n"
     "        final streamingNow = resultSource == null ||\n"
     "            (resultSource.isStreaming && resultSource.xmlIsClosed != true);\n"
     "        if (streamingNow || result == null) {\n"
     "          ToolCallFeedBridge.register(\n"
     "            id: bridgeId,\n"
-    "            name: call.node.toolName,\n"
+    "            rawName: call.node.toolName,\n"
     "            argsSummary: call.node.parameterMarkup,\n"
+    "            displayLabel: bridgeLabel,\n"
+    "            displayIcon: call.node.display?.icon,\n"
+    "            targetParameter: call.node.display?.targetParameter,\n"
+    "            resultData: result?.node.resultData,\n"
     "          );\n"
     "        } else {\n"
     "          ToolCallFeedBridge.complete(\n"
     "            id: bridgeId,\n"
-    "            name: call.node.toolName,\n"
+    "            rawName: call.node.toolName,\n"
+    "            displayLabel: bridgeLabel,\n"
+    "            displayIcon: call.node.display?.icon,\n"
+    "            targetParameter: call.node.display?.targetParameter,\n"
     "            success: result.node.isSuccess,\n"
     "            output: result.node.resultText,\n"
+    "            resultData: result.node.resultData,\n"
     "          );\n"
     "        }\n"
     "      }\n"
