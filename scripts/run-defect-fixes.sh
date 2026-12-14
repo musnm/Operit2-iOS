@@ -11,8 +11,8 @@ fix-operit2-hook-timeout.py
 fix-operit2-paste-ios.py
 fix-operit2-stale-chat.py
 fix-operit2-pasted-text-send.py
-fix-operit2-terminal-env.py
 fix-operit2-clipboard-button.py
+fix-operit2-terminal-env.py
 fix-operit2-device-surface.py
 operit2-ios-paste-any.py
 operit2-ios-presentation.py
@@ -26,8 +26,8 @@ for s in $SCRIPTS; do
   log="diagnostics/patch-$s.log"
   echo "::group::patch $s"
   if ! python3 ".buildkit/scripts/$s" >"$log" 2>&1; then
-    tail -60 "$log" || true
-    last=$(grep -E 'SystemExit|Error|error|not found|recognised|Traceback' "$log" | tail -2 | tr '\n' ' ' || true)
+    tail -80 "$log" || true
+    last=$(grep -E 'SystemExit|Error|error|not found|recognised|Traceback|missing' "$log" | tail -3 | tr '\n' ' ' || true)
     echo "::error::patch script failed: $s :: ${last}"
     echo "::endgroup::"
     exit 1
