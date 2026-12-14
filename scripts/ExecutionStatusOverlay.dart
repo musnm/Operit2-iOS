@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Always-visible execution feed for the Workspace panel (Minis-style rows):
-/// one row per terminal session with a state dot, name and running flag; idle
-/// shows a single "就绪" line. Never intercepts touches.
+/// Execution feed shown only while THIS workspace actually has a running command.
+/// Hidden entirely when idle, so unrelated chats never show it.
 class ExecutionStatusOverlay extends StatefulWidget {
   const ExecutionStatusOverlay({
     super.key,
@@ -56,32 +55,22 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.active) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final width = MediaQuery.of(context).size.width - 16;
-    final count = widget.titles.isEmpty
-        ? widget.sessionCount
-        : widget.titles.length;
+    final runningTitles = <String>[];
+    for (var i = 0; i < widget.titles.length; i++) {
+      if (i < widget.running.length && widget.running[i]) {
+        runningTitles.add(widget.titles[i]);
+      }
+    }
     final rows = <Widget>[];
-    if (widget.titles.isEmpty) {
-      rows.add(_row(
-        context,
-        running: widget.active,
-        label: widget.active ? '终端执行中' : '终端空闲 · 就绪',
-        detail: widget.active ? '已运行 $_elapsedText' : '系统 /bin/sh 与 ARM64 沙盒可用',
-      ));
+    if (runningTitles.isEmpty) {
+      rows.add(_row(context, label: '执行中', detail: _elapsedText));
     } else {
-      for (var i = 0; i < widget.titles.length; i++) {
-        final isRunning = i < widget.running.length && widget.running[i];
-        rows.add(_row(
-          context,
-          running: isRunning,
-          label: widget.titles[i],
-          detail: isRunning ? '执行中' : '空闲',
-        ));
-        if (i != widget.titles.length - 1) {
-          rows.add(Divider(height: 6, color: theme.dividerColor));
-        }
+      for (var i = 0; i < runningTitles.length && i < 4; i++) {
+        rows.add(_row(context, label: runningTitles[i], detail: _elapsedText));
       }
     }
     return IgnorePointer(
@@ -97,46 +86,24 @@ class _ExecutionStatusOverlayState extends State<ExecutionStatusOverlay> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Expanded(
-                  child: Text(
-                    '执行 · 终端会话 $count',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (widget.active)
-                  Text(_elapsedText, style: const TextStyle(fontSize: 11)),
-              ]),
-              if (widget.titles.length > 4)
-                Text('仅显示前 4 项，共 ${widget.titles.length} 项',
-                    style: const TextStyle(fontSize: 10)),
-              ...rows.take(9),
-            ],
+            children: rows,
           ),
         ),
       ),
     );
   }
 
-  Widget _row(BuildContext context, {
-    required bool running,
-    required String label,
-    required String detail,
-  }) {
+  Widget _row(BuildContext context, {required String label, required String detail}) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(children: [
-        if (running)
-          const SizedBox(
-            width: 10, height: 10,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        else
-          Icon(Icons.check_circle, size: 12, color: colors.primary),
-        const SizedBox(width: 6),
+        const SizedBox(
+          width: 10,
+          height: 10,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(label,
               style: const TextStyle(fontSize: 12),
