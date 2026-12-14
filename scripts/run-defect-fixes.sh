@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Ordered defect-fix pipeline for the iOS 16 build.
+# Ordered defect-fix pipeline; each script's failure message is surfaced as an annotation.
 set -euo pipefail
-trap 'rc=$?; echo "::error::defect-fixes failed (rc=$rc) at line $LINENO: $BASH_COMMAND"' ERR
 
 cd "$(git rev-parse --show-toplevel)"
+mkdir -p diagnostics
 
 SCRIPTS="
 fix-operit2-ui-defects.py
@@ -21,11 +21,16 @@ operit2-ios-guest-pump.py
 "
 
 for s in $SCRIPTS; do
+  log="diagnostics/patch-$s.log"
   echo "::group::patch $s"
-  if ! python3 ".buildkit/scripts/$s"; then
-    echo "::error::patch script failed: $s"
+  if ! python3 ".buildkit/scripts/$s" >"$log" 2>&1; then
+    tail -40 "$log" || true
+    last=$(grep -E 'SystemExit|Error|error|not found|recognised' "$log" | tail -1 || true)
+    echo "::error::patch script failed: $s :: ${last}"
+    echo "::endgroup::"
     exit 1
   fi
+  cat "$log"
   echo "::endgroup::"
 done
 
@@ -62,7 +67,6 @@ grep -q 'operit_ios_device_surface_fix' \
 grep -q 'watchClipboardImages' apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
 grep -q 'clipboardImagesChanged' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
-
 grep -q 'operit_ios_execution_overlay' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
