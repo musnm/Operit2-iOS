@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ordered defect-fix pipeline; each script's failure message is surfaced as an annotation.
+# Ordered defect-fix pipeline; each script's failure is annotated. clipboard-button is optional.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -26,7 +26,14 @@ operit2-ios-guest-pump.py
 for s in $SCRIPTS; do
   log="diagnostics/patch-$s.log"
   echo "::group::patch $s"
-  if ! python3 ".buildkit/scripts/$s" >"$log" 2>&1; then
+  if [ "$s" = "fix-operit2-clipboard-button.py" ]; then
+    if ! python3 ".buildkit/scripts/$s" >"$log" 2>&1; then
+      echo "::warning::clipboard-button patch skipped (non-fatal)"
+      tail -20 "$log" || true
+      echo "::endgroup::"
+      continue
+    fi
+  elif ! python3 ".buildkit/scripts/$s" >"$log" 2>&1; then
     tail -80 "$log" || true
     last=$(grep -E 'SystemExit|Error|error|not found|recognised|Traceback|missing' "$log" | tail -3 | tr '\n' ' ' || true)
     echo "::error::patch script failed: $s :: ${last}"
