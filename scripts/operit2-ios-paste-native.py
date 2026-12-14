@@ -100,6 +100,47 @@ final class OperitPasteboardPaste {
       method_setImplementation(method, newIMP)
       NSLog("operit_paste_native: setImplementation paste: on \(cls)")
     }
+
+    // [req-I] Make a tappable “粘贴” appear in the edit menu when the clipboard
+    // holds an image. Flutter derives the menu from a text-only `canPaste`, so an
+    // image-only clipboard otherwise offers no Paste item at all. The swizzled
+    // paste: above then delivers the image when the item is tapped.
+    installPasteMenu(cls: cls)
+  }
+
+  /// Swizzles `canPerformAction:withSender:` so `paste:` is enabled while the
+  /// pasteboard has images; every other action is delegated to the original IMP.
+  private static func installPasteMenu(cls: AnyClass) {
+    let canSel = NSSelectorFromString("canPerformAction:withSender:")
+    let canAlt = NSSelectorFromString("_operit_canPerformAction:withSender:")
+    guard let canMethod = class_getInstanceMethod(cls, canSel) else {
+      NSLog("operit_paste_native: canPerformAction: not found; paste menu skipped")
+      return
+    }
+    let canTypes = method_getTypeEncoding(canMethod)
+    class_addMethod(cls, canSel, method_getImplementation(canMethod), canTypes)
+    guard let ownedCan = class_getInstanceMethod(cls, canSel) else { return }
+
+    let canBlock: @convention(block) (AnyObject, Selector, AnyObject?) -> Bool = { view, action, sender in
+      if action == NSSelectorFromString("paste:"), UIPasteboard.general.hasImages {
+        return true
+      }
+      typealias CanFn = @convention(c) (AnyObject, Selector, Selector, AnyObject?) -> Bool
+      if let alt = class_getInstanceMethod(cls, canAlt) {
+        return unsafeBitCast(method_getImplementation(alt), to: CanFn.self)(view, canAlt, action, sender)
+      }
+      return false
+    }
+    let canIMP = imp_implementationWithBlock(canBlock)
+    if class_addMethod(cls, canAlt, canIMP, canTypes) {
+      if let altMethod = class_getInstanceMethod(cls, canAlt) {
+        method_exchangeImplementations(ownedCan, altMethod)
+        NSLog("operit_paste_native: swizzled canPerformAction: on \(cls)")
+      }
+    } else {
+      method_setImplementation(ownedCan, canIMP)
+      NSLog("operit_paste_native: setImplementation canPerformAction: on \(cls)")
+    }
   }
 
   /// Sends any pasteboard image to Dart. Returns true when an image was handled.
