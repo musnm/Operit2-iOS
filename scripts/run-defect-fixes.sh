@@ -5,18 +5,29 @@ trap 'rc=$?; echo "::error::defect-fixes failed (rc=$rc) at line $LINENO: $BASH_
 
 cd "$(git rev-parse --show-toplevel)"
 
-python3 .buildkit/scripts/fix-operit2-ui-defects.py
-python3 .buildkit/scripts/fix-operit2-hook-timeout.py
-python3 .buildkit/scripts/fix-operit2-paste-ios.py
-python3 .buildkit/scripts/fix-operit2-stale-chat.py
-python3 .buildkit/scripts/fix-operit2-pasted-text-send.py
-python3 .buildkit/scripts/fix-operit2-device-surface.py
-python3 .buildkit/scripts/operit2-ios-paste-any.py
-python3 .buildkit/scripts/operit2-ios-presentation.py
-python3 .buildkit/scripts/operit2-ios-execution-overlay.py
-python3 .buildkit/scripts/operit2-ios-guest-rlimit.py
-python3 .buildkit/scripts/operit2-ios-guest-fork.py
-python3 .buildkit/scripts/operit2-ios-guest-pump.py
+SCRIPTS="
+fix-operit2-ui-defects.py
+fix-operit2-hook-timeout.py
+fix-operit2-paste-ios.py
+fix-operit2-stale-chat.py
+fix-operit2-pasted-text-send.py
+fix-operit2-device-surface.py
+operit2-ios-paste-any.py
+operit2-ios-presentation.py
+operit2-ios-execution-overlay.py
+operit2-ios-guest-rlimit.py
+operit2-ios-guest-fork.py
+operit2-ios-guest-pump.py
+"
+
+for s in $SCRIPTS; do
+  echo "::group::patch $s"
+  if ! python3 ".buildkit/scripts/$s"; then
+    echo "::error::patch script failed: $s"
+    exit 1
+  fi
+  echo "::endgroup::"
+done
 
 git diff --stat | tee diagnostics/fix-stat.txt
 git diff -- core apps/flutter/app/lib apps/flutter/app/ios plugins/packages/buildin hosts > diagnostics/fixes.patch
@@ -52,27 +63,22 @@ grep -q 'watchClipboardImages' apps/flutter/app/ios/Runner/AppleRuntimeChannel.s
 grep -q 'clipboardImagesChanged' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 
-# Execution overlay + system terminal profile.
 grep -q 'operit_ios_execution_overlay' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ExecutionStatusOverlay.dart
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_terminal_env_fix' hosts/ios/src/terminal.rs
-# Guest file-descriptor limit.
 grep -q 'operit_ios_guest_nofile_fix' \
   hosts/ios/linux-runtime/src/linux/process/resource_limits.cpp
 grep -q 'operit_ios_guest_nofile_fix' \
   hosts/ios/linux-runtime/src/linux/process/resource_limits.h
-# Guest fork/exec (vfork + CLONE_PIDFD).
 grep -q 'operit_ios_guest_fork_fix' \
   hosts/ios/linux-runtime/src/linux/syscall_process.cpp
 grep -q 'operit_ios_guest_fork_fix' \
   hosts/ios/linux-runtime/src/runtime/process/lifecycle.cpp
 grep -q 'case 58:' hosts/ios/linux-runtime/src/linux/syscalls.cpp
-# Guest pump budget (UI responsiveness).
 grep -q 'operit_ios_guest_pump_fix' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
-# Paste-any + presentation envelope.
 grep -q 'operit_ios_paste_any_fix' \
   apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart
 grep -q 'operit_ios_presentation_fix' \
