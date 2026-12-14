@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: "Upstream AAswordman/Operit2 ref: 'latest' (newest release), a tag, or a commit SHA"
+        description: "'latest' = newest upstream tag (falls back to release, then main), or a tag/commit"
         required: false
         default: 'latest'
       build_number:
@@ -32,7 +32,13 @@ jobs:
           if [ "$REQ" = "latest" ]; then
             REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
               https://api.github.com/repos/AAswordman/Operit2/releases/latest \
-              | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+              | python3 -c "import sys,json;print(json.load(sys.stdin).get('tag_name') or '')" 2>/dev/null || true)
+            if [ -z "$REQ" ]; then
+              REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+                "https://api.github.com/repos/AAswordman/Operit2/tags?per_page=1" \
+                | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['name'] if d else '')" 2>/dev/null || true)
+            fi
+            [ -n "$REQ" ] || REQ=main
           fi
           echo "OPERIT_SOURCE_REF=$REQ" >> "$GITHUB_ENV"
           echo "Using upstream ref: $REQ"
@@ -80,7 +86,13 @@ jobs:
           if [ "$REQ" = "latest" ]; then
             REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
               https://api.github.com/repos/AAswordman/Operit2/releases/latest \
-              | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])")
+              | python3 -c "import sys,json;print(json.load(sys.stdin).get('tag_name') or '')" 2>/dev/null || true)
+            if [ -z "$REQ" ]; then
+              REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+                "https://api.github.com/repos/AAswordman/Operit2/tags?per_page=1" \
+                | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['name'] if d else '')" 2>/dev/null || true)
+            fi
+            [ -n "$REQ" ] || REQ=main
           fi
           echo "OPERIT_SOURCE_REF=$REQ" >> "$GITHUB_ENV"
           echo "Using upstream ref: $REQ"
@@ -262,7 +274,7 @@ jobs:
           TAG="operit2-complete-${GITHUB_RUN_ID}"
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target main \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0 · upstream ${OPERIT_SOURCE_REF}. Fixes: system /bin/sh terminal profile; guest NOFILE 8192; guest vfork+CLONE_PIDFD (make/clang); arm64 pump budget (UI responsive); always-on execution status strip; clipboard paste; pre-hook timeout; stale chat; App Group."
+            --notes "iOS 16.0 · upstream ${OPERIT_SOURCE_REF}. Fixes: Presentation V1 injection (no red screen); paste handles images; execution feed per session; system /bin/sh terminal; guest NOFILE 8192; vfork+CLONE_PIDFD; arm64 pump budget; App Group."
 
       - name: Upload diagnostics
         if: always()
