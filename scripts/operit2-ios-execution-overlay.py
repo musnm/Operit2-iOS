@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the always-on execution feed to the Workspace panel (Minis-style rows)."""
+"""Execution feed: only show while a command is actually running in this workspace."""
 from __future__ import annotations
 
 import shutil
@@ -13,7 +13,6 @@ TARGET = REPO / "apps/flutter/app/lib/ui/features/chat/components/workspace/exec
 SOURCE = Path(__file__).resolve().parent / "ExecutionStatusOverlay.dart"
 
 MARK = "operit_ios_execution_overlay"
-
 OLD_IMPORT = "import 'package:flutter/material.dart';"
 NEW_IMPORT = "import 'package:flutter/material.dart';\n\nimport 'execution/ExecutionStatusOverlay.dart';"
 
@@ -22,13 +21,13 @@ OLD_BODY = """      child: _buildWorkspaceLayout(),
 NEW_BODY = """      child: Stack(
         children: [
           _buildWorkspaceLayout(),
-          // operit_ios_execution_overlay: always-on execution feed, above safe area.
+          // operit_ios_execution_overlay: only during a running command in this workspace.
           Positioned(
             left: 8,
             right: 8,
             bottom: 8 + MediaQuery.of(context).padding.bottom,
             child: ExecutionStatusOverlay(
-              active: _terminalSessionEntries.isNotEmpty,
+              active: _terminalSessionEntries.any((session) => session.commandRunning),
               sessionCount: _terminalSessionEntries.length,
               titles: _terminalSessionEntries
                   .map((session) => session.sessionName)
@@ -43,27 +42,23 @@ NEW_BODY = """      child: Stack(
     );"""
 
 
-def install_overlay() -> None:
+def main() -> int:
     if not PANEL.is_file() or not SOURCE.is_file():
         raise SystemExit("missing panel or overlay source")
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SOURCE, TARGET)
-    source = PANEL.read_text()
-    if MARK in source:
+    src = PANEL.read_text()
+    if MARK not in src:
+        if OLD_IMPORT not in src:
+            raise SystemExit("WorkspacePanel: material import not found")
+        src = src.replace(OLD_IMPORT, NEW_IMPORT, 1)
+        if OLD_BODY not in src:
+            raise SystemExit("WorkspacePanel: build body shape not recognised")
+        src = src.replace(OLD_BODY, NEW_BODY, 1)
+        PANEL.write_text(src)
+        print("workspace: execution feed installed (running-only)")
+    else:
         print("execution overlay already installed")
-        return
-    if OLD_IMPORT not in source:
-        raise SystemExit("WorkspacePanel: material import not found")
-    source = source.replace(OLD_IMPORT, NEW_IMPORT, 1)
-    if OLD_BODY not in source:
-        raise SystemExit("WorkspacePanel: build body shape not recognised")
-    source = source.replace(OLD_BODY, NEW_BODY, 1)
-    PANEL.write_text(source)
-    print("workspace: execution feed installed")
-
-
-def main() -> int:
-    install_overlay()
     sibling = Path(__file__).resolve().parent / "operit2-ios-terminal-system-profile.py"
     subprocess.run([sys.executable, str(sibling)], check=True)
     return 0
