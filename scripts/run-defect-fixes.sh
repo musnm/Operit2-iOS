@@ -27,6 +27,7 @@ operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
 operit2-ios-tool-feed.py
 operit2-ios-tool-feed-persist.py
+operit2-ios-tool-feed-history.py
 operit2-ios-tool-sheet.py
 operit2-ios-guest-memory-lite.py
 operit2-ios-guest-rlimit.py
