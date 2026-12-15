@@ -8,6 +8,7 @@ python3 .buildkit/scripts/audit-pipeline.py
 
 OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempotent.py operit2-ios-terminal-env-ui.py operit2-ios-browser-safe-js.py fix-operit2-clipboard-button.py"
 
+# Order matters: installers first, then patches that edit the installed files.
 SCRIPTS="
 fix-operit2-ui-defects.py
 fix-operit2-hook-timeout.py
@@ -25,17 +26,17 @@ operit2-ios-browser-safe-js.py
 operit2-ios-paste-any.py
 operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
-operit2-ios-tool-feed.py
-operit2-ios-tool-feed-persist.py
-operit2-ios-tool-feed-history.py
-operit2-ios-tool-sheet.py
 operit2-ios-guest-memory-lite.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
-operit2-ios-tool-feed-bridge.py
-operit2-ios-tool-live-wire.py
 operit2-ios-paste-native.py
+operit2-ios-tool-feed.py
+operit2-ios-tool-sheet.py
+operit2-ios-tool-feed-bridge.py
+operit2-ios-tool-feed-persist.py
+operit2-ios-tool-feed-history.py
+operit2-ios-tool-live-wire.py
 "
 
 for s in $SCRIPTS; do
@@ -82,6 +83,11 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Too
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+# Feed patches must actually have landed on the installed files.
+grep -q 'operit_ios_tool_feed_persist' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
+grep -q 'operit_ios_tool_feed_history' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
 grep -q 'operit_ios_guest_memory_lite' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
