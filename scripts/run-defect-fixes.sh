@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p diagnostics
 
-OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempotent.py operit2-ios-terminal-env-ui.py operit2-ios-browser-safe-js.py fix-operit2-clipboard-button.py operit2-ios-guest-memory.py operit2-ios-guest-memory-anchor.py"
+OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempotent.py operit2-ios-terminal-env-ui.py operit2-ios-browser-safe-js.py fix-operit2-clipboard-button.py"
 
 SCRIPTS="
 fix-operit2-ui-defects.py
@@ -20,8 +20,6 @@ fix-operit2-terminal-env.py
 fix-operit2-device-surface.py
 operit2-ios-terminal-close-idempotent.py
 operit2-ios-terminal-env-ui.py
-operit2-ios-guest-memory-anchor.py
-operit2-ios-guest-memory.py
 operit2-ios-browser-safe-js.py
 operit2-ios-paste-any.py
 operit2-ios-presentation.py
