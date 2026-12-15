@@ -26,6 +26,7 @@ operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
 operit2-ios-tool-feed.py
 operit2-ios-tool-sheet.py
+operit2-ios-guest-memory-lite.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
@@ -78,6 +79,7 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Too
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+grep -q 'operit_ios_guest_memory_lite' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_guest_nofile_fix' \
