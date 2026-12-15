@@ -20,6 +20,7 @@ fix-operit2-terminal-env.py
 fix-operit2-device-surface.py
 operit2-ios-terminal-close-idempotent.py
 operit2-ios-terminal-env-ui.py
+operit2-ios-guest-memory-anchor.py
 operit2-ios-guest-memory.py
 operit2-ios-browser-safe-js.py
 operit2-ios-paste-any.py
