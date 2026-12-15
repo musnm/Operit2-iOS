@@ -4,8 +4,6 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p diagnostics
-
-# Refuse to build if any patch script exists but is not wired in (prevents silent loss).
 python3 .buildkit/scripts/audit-pipeline.py
 
 OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempotent.py operit2-ios-terminal-env-ui.py operit2-ios-browser-safe-js.py fix-operit2-clipboard-button.py"
@@ -28,6 +26,7 @@ operit2-ios-paste-any.py
 operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
 operit2-ios-tool-feed.py
+operit2-ios-tool-feed-persist.py
 operit2-ios-tool-sheet.py
 operit2-ios-guest-memory-lite.py
 operit2-ios-guest-rlimit.py
