@@ -7,11 +7,9 @@ import 'ToolLiveSheet.dart';
 
 /// Floating capsule above the composer, inside the current chat only.
 ///
-/// Visibility is driven by the *run lifecycle* (see [active]) rather than by a
-/// single tool being in flight, so the capsule stays put for the whole agent
-/// turn and never flickers between two consecutive tool calls. Tapping it opens
-/// [ToolLiveSheet] — a non-full-screen sheet showing the live detail of one
-/// tool call with ‹ N/总 › paging between calls.
+/// Like Minis, once this conversation has produced tool/agent blocks the capsule
+/// stays visible (including after the run finishes), showing the last task and
+/// total call count; tapping it opens [ToolLiveSheet] with ‹ N/总 › paging.
 class ToolLiveBar extends StatefulWidget {
   const ToolLiveBar({
     super.key,
@@ -23,13 +21,10 @@ class ToolLiveBar extends StatefulWidget {
 
   final ToolCallFeed feed;
 
-  /// Whether the current chat has an active run (i.e. `processing`). The bar is
-  /// shown only while this is true and at least one tool call exists.
+  /// Whether the current chat has an active run (i.e. `processing`).
   final bool active;
 
   final VoidCallback? onOpen;
-
-  /// Cancels the run; forwarded to the sheet's stop button.
   final VoidCallback? onStop;
 
   @override
@@ -46,16 +41,13 @@ class _ToolLiveBarState extends State<ToolLiveBar> {
     _wasActive = widget.active;
     if (_wasActive) widget.feed.beginRun();
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      if (mounted && widget.feed.visible) setState(() {});
+      if (mounted && widget.feed.hasRunning) setState(() {});
     });
   }
 
   @override
   void didUpdateWidget(covariant ToolLiveBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Drive the feed's run lifecycle from the chat's processing flag: open a
-    // fresh run on 0->1 and flush leftovers on 1->0. This is what makes the bar
-    // persist across thinking gaps but disappear exactly when the turn ends.
     if (widget.active && !_wasActive) {
       widget.feed.beginRun();
     } else if (!widget.active && _wasActive) {
@@ -107,13 +99,20 @@ class _ToolLiveBarState extends State<ToolLiveBar> {
       listenable: widget.feed,
       builder: (context, _) {
         final feed = widget.feed;
-        if (!feed.visible) return const SizedBox.shrink();
+        // Minis rule: once this chat has any tool/agent blocks, keep showing it.
+        final hasHistory = feed.items.isNotEmpty;
+        if (!hasHistory && !feed.visible) return const SizedBox.shrink();
         final theme = Theme.of(context);
         final activity = feed.latest;
         final activityText = activity == null
             ? '准备中'
             : (activity.target.isNotEmpty ? activity.target : activity.label);
         final n = feed.callCount;
+        final running = feed.hasRunning;
+        final anyFailed = feed.items.any((e) => e.status == 'failed');
+        final text = running
+            ? '正在使用 Agent · $activityText · ${_fmt(feed.elapsed)} · $n 次调用'
+            : '上次任务 · ${anyFailed ? '有失败' : '完成'} · ${_fmt(feed.elapsed)} · $n 次调用';
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
           child: InkWell(
@@ -138,15 +137,20 @@ class _ToolLiveBarState extends State<ToolLiveBar> {
                   SizedBox(
                     width: 16,
                     height: 16,
-                    child: feed.hasRunning
+                    child: running
                         ? const CircularProgressIndicator(strokeWidth: 2)
-                        : Icon(_kindIcon(activity?.kind),
-                            size: 16, color: theme.colorScheme.primary),
+                        : Icon(
+                            anyFailed ? Icons.error_outline : Icons.check_circle,
+                            size: 16,
+                            color: anyFailed
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.primary,
+                          ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '正在使用 Agent · $activityText · ${_fmt(feed.elapsed)} · $n 次调用',
+                      text,
                       style: const TextStyle(
                           fontSize: 12, fontWeight: FontWeight.w600),
                       maxLines: 1,
