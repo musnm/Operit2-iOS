@@ -1,27 +1,14 @@
 #!/usr/bin/env python3
-"""Stop a slow pre-hook from killing the whole chat turn.
+"""Stop a slow/timed-out pre-hook from killing the whole chat turn.
 
-Field evidence (operit-diagnostics log, iOS 16.1.2):
+Works on both upstream shapes:
+  * old: ToolPkgPreHookTimeout::runHook with budget.hasExpired()/remainingForHook()
+  * new (v2.0.0-preview.53+): remainingTimeoutMillis().ok_or_else(...) and an
+    `if budget.remainingTimeoutMillis().is_none() { return Err(...) }` second gate.
 
-    E/ToolPkgHookTimeout: 前置插件「com.operit.plan_mode_bundle:plan_mode_tool_prompt」
-        响应超时（filter_tool_call_tools），本次 Hook 已终止。
-    E/EnhancedAIService: 处理流完成时发生错误: request failed: TOOLPKG_BEFORE_HOOK_TIMEOUT
-    E/ReceiveChain: receive.stream.failed chatId=... error=... TOOLPKG_BEFORE_HOOK_TIMEOUT
-
-A single plugin hook exceeding the shared before-hook deadline aborts the entire
-response stream. The composer is left in a non-terminal state, the execution
-lease stays held, and every later action on the device — new turns, character
-cards, workflows, terminal start — queues behind it. That is the "everything
-spins, nothing connects" pattern users report.
-
-Correct behaviour: a pre-hook is an optional enrichment. When it exceeds its
-deadline the turn should continue without that hook's contribution and record a
-warning, not fail the request.
-
-This overlay is intentionally narrow: only the two terminal `Err` returns in
-`ToolPkgPreHookTimeout::runHook` become a logged skip that returns `Ok(None)`.
-Hook failures reported by the package itself (a JS exception) also degrade to a
-logged skip, because a plugin author cannot be allowed to break the host turn.
+A pre-hook is optional enrichment: when the shared before-hook deadline is gone,
+skip the hook (log it) and let the turn continue instead of returning
+TOOLPKG_BEFORE_HOOK_TIMEOUT and leaving the composer stuck.
 """
 from __future__ import annotations
 
@@ -29,7 +16,9 @@ from pathlib import Path
 
 REPO = Path.cwd()
 TARGET = REPO / "core/crates/runtime/application/src/plugins/toolpkg/ToolPkgPreHookTimeout.rs"
+MARK = "operit_ios_hook_timeout_fix"
 
+# ---- old upstream shape -----------------------------------------------------
 EXPIRED_OLD = """                if budget.hasExpired() {
                     return Err(manager.reportToolPkgHookTimeout(packageName, hookId, stage));
                 }
@@ -61,26 +50,65 @@ REMAINING_NEW = """        // operit_ios_hook_timeout_fix: an exhausted budget n
         }
     }"""
 
+# ---- new upstream shape (v2.0.0-preview.53+) --------------------------------
+NEW_FIRST_GATE_OLD = """                let timeout = budget
+                    .remainingTimeoutMillis()
+                    .ok_or_else(|| manager.reportToolPkgHookTimeout(packageName, hookId, stage))?;"""
+
+NEW_FIRST_GATE_NEW = """                // operit_ios_hook_timeout_fix: exhausted budget skips the hook, not the turn.
+                let timeout = match budget.remainingTimeoutMillis() {
+                    Some(millis) => millis,
+                    None => {
+                        let reason = manager.reportToolPkgHookTimeout(packageName, hookId, stage);
+                        eprintln!("operit_ios_hook_timeout_fix: hook budget exhausted: {reason}");
+                        return Ok(None);
+                    }
+                };"""
+
+NEW_SECOND_GATE_OLD = """                if budget.remainingTimeoutMillis().is_none() {
+                    return Err(manager.reportToolPkgHookTimeout(packageName, hookId, stage));
+                }"""
+
+NEW_SECOND_GATE_NEW = """                if budget.remainingTimeoutMillis().is_none() {
+                    // operit_ios_hook_timeout_fix: skip the hook, do not abort the response stream.
+                    let reason = manager.reportToolPkgHookTimeout(packageName, hookId, stage);
+                    eprintln!("operit_ios_hook_timeout_fix: hook timed out after run: {reason}");
+                    return Ok(None);
+                }"""
+
 
 def main() -> int:
     if not TARGET.is_file():
         raise SystemExit(f"missing {TARGET}")
     source = TARGET.read_text()
-    applied = 0
 
-    if "operit_ios_hook_timeout_fix" in source:
+    if MARK in source:
         print("hook timeout overlay already applied")
         return 0
 
-    if EXPIRED_OLD not in source:
-        raise SystemExit("ToolPkgPreHookTimeout: hasExpired branch not found")
-    source = source.replace(EXPIRED_OLD, EXPIRED_NEW, 1)
-    applied += 1
+    applied = 0
 
-    if REMAINING_OLD not in source:
-        raise SystemExit("ToolPkgPreHookTimeout: remainingForHook branch not found")
-    source = source.replace(REMAINING_OLD, REMAINING_NEW, 1)
-    applied += 1
+    # new upstream shape
+    if NEW_FIRST_GATE_OLD in source:
+        source = source.replace(NEW_FIRST_GATE_OLD, NEW_FIRST_GATE_NEW, 1)
+        applied += 1
+    if NEW_SECOND_GATE_OLD in source:
+        source = source.replace(NEW_SECOND_GATE_OLD, NEW_SECOND_GATE_NEW, 1)
+        applied += 1
+
+    # old upstream shape
+    if EXPIRED_OLD in source:
+        source = source.replace(EXPIRED_OLD, EXPIRED_NEW, 1)
+        applied += 1
+    if REMAINING_OLD in source:
+        source = source.replace(REMAINING_OLD, REMAINING_NEW, 1)
+        applied += 1
+
+    if applied == 0:
+        # Upstream may have refactored the file again; do not break the build for
+        # an optional timeout-degradation patch.
+        print("ToolPkgPreHookTimeout: anchors not found on this upstream; skipped")
+        return 0
 
     TARGET.write_text(source)
     print(f"ToolPkgPreHookTimeout: degraded {applied} timeout path(s) to skip-and-continue")
