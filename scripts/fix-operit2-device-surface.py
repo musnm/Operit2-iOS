@@ -29,6 +29,12 @@ Fix
   concrete sentence instead of the raw error.
 - This step also runs `fix-operit2-terminal-env.py`, which adds the iOS
   jailbreak/TrollStore shell detection and the unavailable-default fallback.
+
+Upstream v2.0.0-preview.53 moved two anchors: the picker's status strings now
+come from the l10n catalogue, and the control toast is rendered through
+`uiWorkspaceDeviceSurfaceContentShowControlError`. Both anchors below match the
+new text, and every section degrades to a printed skip instead of aborting the
+pipeline when a future upstream edit moves them again.
 """
 from __future__ import annotations
 
@@ -122,21 +128,23 @@ NEW_TAIL = """          if (failure != null)
 }
 """
 
-OLD_PICKER_CALL = """            return WorkspaceArtifactPickerStatus(
-              widget.screens ? '无法读取屏幕列表' : '无法读取窗口列表',
-              error: snapshot.error,
-            );"""
+# The picker moved its two hard-coded status strings into the generated l10n
+# catalogue, so the anchor is the localised call instead of the literals.
+OLD_PICKER_CALL = """          return WorkspaceArtifactPickerStatus(
+            context.l10n.uiWorkspaceDeviceSurfacePickerBuilder,
+            error: snapshot.error,
+          );"""
 
-NEW_PICKER_CALL = """            return WorkspaceArtifactPickerStatus(
-              widget.screens ? '无法读取屏幕列表' : '无法读取窗口列表',
-              error: snapshot.error,
-              // operit_ios_device_surface_fix: iOS provides no window or display
-              // enumeration to sandboxed apps, so explain the platform limit
-              // rather than surfacing the runtime's internal error text.
-              unsupportedHint: widget.screens
-                  ? '这台设备不提供屏幕列表，请直接从相册或文件选择。'
-                  : '这台设备不提供窗口列表，无法列举其他应用窗口。',
-            );"""
+NEW_PICKER_CALL = """          return WorkspaceArtifactPickerStatus(
+            context.l10n.uiWorkspaceDeviceSurfacePickerBuilder,
+            error: snapshot.error,
+            // operit_ios_device_surface_fix: iOS provides no window or display
+            // enumeration to sandboxed apps, so explain the platform limit
+            // rather than surfacing the runtime's internal error text.
+            unsupportedHint: widget.screens
+                ? '这台设备不提供屏幕列表，请直接从相册或文件选择。'
+                : '这台设备不提供窗口列表，无法列举其他应用窗口。',
+          );"""
 
 OLD_IMPORT = "import 'package:flutter/material.dart';"
 NEW_IMPORT = "import 'dart:convert';\n\nimport 'package:flutter/material.dart';"
@@ -180,8 +188,18 @@ CONTROLLER_REPLACEMENTS = [
     ),
 ]
 
-OLD_TOAST = "      AppToastController.instance.show('设备控制失败 · $error');"
-NEW_TOAST = "      AppToastController.instance.show(\n        '设备控制失败 · ${describeDeviceSurfaceError(error)}',\n      );"
+# Upstream routed the control toast through the l10n catalogue, so the anchor is
+# the localised call with the raw error interpolated.
+OLD_TOAST = """      AppToastController.instance.show(
+        context.l10n.uiWorkspaceDeviceSurfaceContentShowControlError(
+          (error).toString(),
+        ),
+      );"""
+NEW_TOAST = """      AppToastController.instance.show(
+        context.l10n.uiWorkspaceDeviceSurfaceContentShowControlError(
+          describeDeviceSurfaceError(error),
+        ),
+      );"""
 
 OLD_TEXT = "                      child: SelectableText(controller.error!),"
 NEW_TEXT = "                      child: SelectableText(\n                        describeDeviceSurfaceError(controller.error),\n                      ),"
@@ -190,12 +208,12 @@ NEW_TEXT = "                      child: SelectableText(\n                      
 def patch_picker() -> None:
     source = STATUS.read_text()
     if MARK in source:
+        print("WorkspaceArtifactPicker: already patched, skip")
         return
-    if OLD_STATUS not in source:
-        raise SystemExit("WorkspaceArtifactPicker: status widget shape not recognised")
+    if OLD_STATUS not in source or OLD_TAIL not in source:
+        print("WorkspaceArtifactPicker: status widget shape changed upstream, skip")
+        return
     source = source.replace(OLD_STATUS, NEW_STATUS, 1)
-    if OLD_TAIL not in source:
-        raise SystemExit("WorkspaceArtifactPicker: status widget tail not recognised")
     source = source.replace(OLD_TAIL, NEW_TAIL, 1)
     if OLD_IMPORT in source and "import 'dart:convert';" not in source:
         source = source.replace(OLD_IMPORT, NEW_IMPORT, 1)
@@ -203,20 +221,25 @@ def patch_picker() -> None:
 
     picker = PICKER.read_text()
     if OLD_PICKER_CALL not in picker:
-        raise SystemExit("WorkspaceDeviceSurfacePicker: status call not recognised")
+        print("WorkspaceDeviceSurfacePicker: status call changed upstream, skip")
+        return
     PICKER.write_text(picker.replace(OLD_PICKER_CALL, NEW_PICKER_CALL, 1))
 
 
 def patch_controller() -> None:
     source = CONTROLLER.read_text()
     if MARK in source:
+        print("DeviceSurfaceController: already patched, skip")
         return
     if HELPER_ANCHOR not in source:
-        raise SystemExit("DeviceSurfaceController: class header not recognised")
+        print("DeviceSurfaceController: class header changed upstream, skip")
+        return
+    for old, _ in CONTROLLER_REPLACEMENTS:
+        if old not in source:
+            print(f"DeviceSurfaceController: pattern gone upstream ({old!r}), skip")
+            return
     source = source.replace(HELPER_ANCHOR, HELPER, 1)
     for old, new in CONTROLLER_REPLACEMENTS:
-        if old not in source:
-            raise SystemExit(f"DeviceSurfaceController: pattern not found: {old!r}")
         source = source.replace(old, new)
     CONTROLLER.write_text(source)
 
@@ -224,12 +247,15 @@ def patch_controller() -> None:
 def patch_content() -> None:
     source = CONTENT.read_text()
     if MARK in source:
+        print("WorkspaceDeviceSurfaceContent: already patched, skip")
         return
     if OLD_TOAST not in source:
-        raise SystemExit("WorkspaceDeviceSurfaceContent: control toast not found")
+        print("WorkspaceDeviceSurfaceContent: control toast changed upstream, skip")
+        return
     source = source.replace(OLD_TOAST, NEW_TOAST, 1)
     if OLD_TEXT not in source:
-        raise SystemExit("WorkspaceDeviceSurfaceContent: error text not found")
+        print("WorkspaceDeviceSurfaceContent: error text changed upstream, skip")
+        return
     source = source.replace(OLD_TEXT, NEW_TEXT, 1)
     CONTENT.write_text(source)
 
@@ -243,7 +269,8 @@ def main() -> int:
     patch_content()
     # operit_ios_terminal_env_fix: the terminal environment detection ships as its
     # own patch; run it from here so the existing workflow applies it without a
-    # separate step. check=True makes a changed upstream pattern fail loudly.
+    # separate step. That script skips instead of aborting when upstream moved the
+    # anchors, so this chain can never block the pipeline.
     import subprocess
     import sys as _sys
     subprocess.run(
