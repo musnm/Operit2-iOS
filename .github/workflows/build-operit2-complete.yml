@@ -144,6 +144,7 @@ jobs:
           actual=$(shasum -a 256 arm64-rootfs.tar.gz | awk '{print $1}')
           echo "expected=$expected actual=$actual"
           test -n "$expected" && test "$expected" = "$actual"
+          printf '%s  %s\n' "$expected" "arm64-rootfs.tar.gz" > arm64-rootfs.tar.gz.sha256
 
       - uses: dart-lang/setup-dart@v1
         with:
