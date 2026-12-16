@@ -19,38 +19,38 @@ BRIDGE = EXEC_DIR / "ToolCallFeedBridge.dart"
 DRAWER = ROOT / "apps/flutter/app/lib/ui/main/components/DrawerContent.dart"
 MARK = "operit_ios_tool_feed_disk"
 
-IMPORT_FEED_OLD = "import 'package:flutter/foundation.dart';"
-IMPORT_FEED_NEW = ("import 'package:flutter/foundation.dart';\n\n"
-                   "import 'ToolFeedPersistence.dart';  // operit_ios_tool_feed_disk")
-
-UPSERT_OLD = """    notifyListeners();
+PATCHES = [
+    ("feed import", FEED,
+     "import 'package:flutter/foundation.dart';",
+     "import 'package:flutter/foundation.dart';\n\nimport 'ToolFeedPersistence.dart';  // operit_ios_tool_feed_disk"),
+    ("feed upsert", FEED,
+     """    notifyListeners();
   }
 
-  void setRunDetail(ToolRunDetail detail) {"""
-UPSERT_NEW = """    notifyListeners();
+  void setRunDetail(ToolRunDetail detail) {""",
+     """    notifyListeners();
     ToolFeedPersistence.schedule(chatId, _items);  // operit_ios_tool_feed_disk
   }
 
-  void setRunDetail(ToolRunDetail detail) {"""
-
-ENDRUN_OLD = """    notifyListeners();
+  void setRunDetail(ToolRunDetail detail) {"""),
+    ("feed endRun", FEED,
+     """    notifyListeners();
   }
 
-  void upsert(ToolCallItem item) {"""
-ENDRUN_NEW = """    notifyListeners();
+  void upsert(ToolCallItem item) {""",
+     """    notifyListeners();
     ToolFeedPersistence.schedule(chatId, _items);  // operit_ios_tool_feed_disk
   }
 
-  void upsert(ToolCallItem item) {"""
-
-BRIDGE_IMPORT_OLD = "import 'ToolCallFeed.dart';"
-BRIDGE_IMPORT_NEW = ("import 'ToolCallFeed.dart';\n"
-                     "import 'ToolFeedPersistence.dart';  // operit_ios_tool_feed_disk")
-
-BRIDGE_FOR_OLD = """  static ToolCallFeed feedFor(String chatId) {
+  void upsert(ToolCallItem item) {"""),
+    ("bridge import", BRIDGE,
+     "import 'ToolCallFeed.dart';",
+     "import 'ToolCallFeed.dart';\nimport 'ToolFeedPersistence.dart';  // operit_ios_tool_feed_disk"),
+    ("bridge feedFor", BRIDGE,
+     """  static ToolCallFeed feedFor(String chatId) {
     return _feeds.putIfAbsent(chatId, () => ToolCallFeed(chatId));
-  }"""
-BRIDGE_FOR_NEW = """  static ToolCallFeed feedFor(String chatId) {
+  }""",
+     """  static ToolCallFeed feedFor(String chatId) {
     return _feeds.putIfAbsent(chatId, () {
       final feed = ToolCallFeed(chatId);
       // operit_ios_tool_feed_disk: rehydrate from disk after an app restart.
@@ -63,39 +63,38 @@ BRIDGE_FOR_NEW = """  static ToolCallFeed feedFor(String chatId) {
       ToolFeedPersistence.prune();
       return feed;
     });
-  }"""
-
-DRAWER_IMPORT_OLD = "import '../../../core/bridge/OperitRuntimeBridge.dart';"
-DRAWER_IMPORT_NEW = ("import '../../../core/bridge/OperitRuntimeBridge.dart';\n"
-                     "import '../../features/chat/components/workspace/execution/ToolFeedPersistence.dart';"
-                     "  // operit_ios_tool_feed_disk")
-
-DRAWER_DELETE_OLD = """      final deleted = await _chatCoreProxy.deleteChatHistory(
+  }"""),
+    ("drawer import", DRAWER,
+     "import '../../../core/bridge/OperitRuntimeBridge.dart';",
+     "import '../../../core/bridge/OperitRuntimeBridge.dart';\nimport '../../features/chat/components/workspace/execution/ToolFeedPersistence.dart';  // operit_ios_tool_feed_disk"),
+    ("drawer delete", DRAWER,
+     """      final deleted = await _chatCoreProxy.deleteChatHistory(
         chatId: history.id,
-      );"""
-DRAWER_DELETE_NEW = """      final deleted = await _chatCoreProxy.deleteChatHistory(
+      );""",
+     """      final deleted = await _chatCoreProxy.deleteChatHistory(
         chatId: history.id,
       );
       // operit_ios_tool_feed_disk: deleting a chat also drops its cached feed.
       if (deleted) {
         await ToolFeedPersistence.remove(history.id);
-      }"""
+      }"""),
+]
 
 
-def patch(path: Path, old: str, new: str, label: str) -> bool:
+def apply(label: str, path: Path, old: str, new: str) -> None:
     if not path.is_file():
         print(f"tool-feed-disk: {label} target missing, skipped")
-        return False
+        return
     src = path.read_text()
-    if MARK in src:
-        print(f"tool-feed-disk: {label} already patched")
-        return False
     if old not in src:
-        print(f"tool-feed-disk: {label} anchor not found, skipped")
-        return False
+        # anchor gone or already replaced (compare by the marker line in new)
+        if "operit_ios_tool_feed_disk" in new and new in src:
+            print(f"tool-feed-disk: {label} already patched")
+        else:
+            print(f"tool-feed-disk: {label} anchor not found, skipped")
+        return
     path.write_text(src.replace(old, new, 1))
     print(f"tool-feed-disk: {label} patched")
-    return True
 
 
 def main() -> int:
@@ -107,13 +106,8 @@ def main() -> int:
         print("tool-feed-disk: execution dir missing; run tool-feed install first")
         return 0
     shutil.copyfile(src, EXEC_DIR / "ToolFeedPersistence.dart")
-    patch(FEED, IMPORT_FEED_OLD, IMPORT_FEED_NEW, "feed import")
-    patch(FEED, UPSERT_OLD, UPSERT_NEW, "feed upsert")
-    patch(FEED, ENDRUN_OLD, ENDRUN_NEW, "feed endRun")
-    patch(BRIDGE, BRIDGE_IMPORT_OLD, BRIDGE_IMPORT_NEW, "bridge import")
-    patch(BRIDGE, BRIDGE_FOR_OLD, BRIDGE_FOR_NEW, "bridge feedFor")
-    patch(DRAWER, DRAWER_IMPORT_OLD, DRAWER_IMPORT_NEW, "drawer import")
-    patch(DRAWER, DRAWER_DELETE_OLD, DRAWER_DELETE_NEW, "drawer delete")
+    for label, path, old, new in PATCHES:
+        apply(label, path, old, new)
     print("tool-feed-disk: done")
     return 0
 
