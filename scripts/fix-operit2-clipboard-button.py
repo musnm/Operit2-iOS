@@ -170,6 +170,10 @@ def main() -> int:
         source = path.read_text()
         if MARK in source:
             continue
+        if new in source:
+            # The call site carries no marker of its own, so a second run on an
+            # already-patched tree must not append the argument twice.
+            continue
         if old not in source:
             raise SystemExit(f"{path.name}: attach-menu call not recognised")
         path.write_text(source.replace(old, new, 1))
