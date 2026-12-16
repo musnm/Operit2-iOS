@@ -140,7 +140,10 @@ jobs:
         working-directory: apps/flutter/app/ios/Runner
         run: |
           ls -la arm64-rootfs.tar.gz
-          shasum -a 256 -c arm64-rootfs.tar.gz.sha256
+          expected=$(awk '{print $1}' arm64-rootfs.tar.gz.sha256)
+          actual=$(shasum -a 256 arm64-rootfs.tar.gz | awk '{print $1}')
+          echo "expected=$expected actual=$actual"
+          test -n "$expected" && test "$expected" = "$actual"
 
       - uses: dart-lang/setup-dart@v1
         with:
