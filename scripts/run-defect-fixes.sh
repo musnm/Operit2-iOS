@@ -20,6 +20,7 @@ operit2-ios-roothide-jbroot-env.py
 fix-operit2-clipboard-button.py
 fix-operit2-terminal-env.py
 fix-operit2-device-surface.py
+operit2-ios-device-surface-hint-fix.py
 operit2-ios-terminal-close-idempotent.py
 operit2-ios-terminal-env-ui.py
 operit2-ios-browser-safe-js.py
@@ -78,6 +79,8 @@ grep -q 'operit_ios_pasted_text_send_fix' \
   core/crates/runtime/application/src/services/ChatServiceCore.rs
 grep -q 'operit_ios_device_surface_fix' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspaceArtifactPicker.dart
+grep -q 'operit_ios_device_surface_hint_fix' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/device/WorkspaceDeviceSurfacePicker.dart
 grep -q 'operit_ios_execution_overlay' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/WorkspacePanel.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
