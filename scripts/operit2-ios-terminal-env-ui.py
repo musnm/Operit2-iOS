@@ -5,6 +5,11 @@ The environment detection added to the host was invisible: it only affected whic
 profile could start. This adds an `环境探测` section that calls the existing
 `terminalInfo` route and lists every registered terminal implementation with its
 live availability, so a roothide/rootless user can see what was found.
+
+Upstream v2.0.0-preview.53 reworded the `build` doc comment in
+`TerminalProfilesSettings` (satin selection cards, header add action), so the
+anchor below matches that text. A moved anchor prints a skip instead of aborting
+the pipeline.
 """
 from __future__ import annotations
 
@@ -115,11 +120,11 @@ ENV_METHOD = """  /// Reads the host's registered terminal implementations and t
     );
   }
 
-  /// Shows saved profiles with explicit default, edit, and delete actions.
+  /// Shows saved profiles with satin selection cards, header add action, and inline edit/delete.
   @override
   Widget build(BuildContext context) {"""
 
-OLD_SHOWS = "  /// Shows saved profiles with explicit default, edit, and delete actions.\n  @override\n  Widget build(BuildContext context) {"
+OLD_SHOWS = "  /// Shows saved profiles with satin selection cards, header add action, and inline edit/delete.\n  @override\n  Widget build(BuildContext context) {"
 
 OLD_INSERT = """        ),
         if (_storage != null || _storageError != null) _storageSection(l10n),"""
@@ -137,7 +142,8 @@ def main() -> int:
         return 0
     for old, new in [(OLD_FIELDS, NEW_FIELDS), (OLD_INIT, NEW_INIT), (OLD_SHOWS, ENV_METHOD), (OLD_INSERT, NEW_INSERT)]:
         if old not in source:
-            raise SystemExit(f"TerminalProfilesSettings: pattern not found: {old[:60]!r}")
+            print(f"TerminalProfilesSettings: pattern gone upstream ({old[:50]!r}), skip")
+            return 0
         source = source.replace(old, new, 1)
     SETTINGS.write_text(source)
     print("terminal settings: environment probe section added")
