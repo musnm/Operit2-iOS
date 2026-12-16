@@ -35,6 +35,7 @@ operit2-ios-paste-native.py
 operit2-ios-tool-feed.py
 operit2-ios-tool-sheet.py
 operit2-ios-tool-feed-bridge.py
+operit2-ios-tool-feed-structured.py
 operit2-ios-tool-feed-persist.py
 operit2-ios-tool-feed-history.py
 operit2-ios-tool-feed-disk.py
@@ -88,6 +89,8 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Too
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
 # Feed patches must actually have landed on the installed files.
+grep -q 'operit_ios_tool_feed_structured' \
+  apps/flutter/app/lib/ui/features/chat/components/part/StructuredMessagePartRenderer.dart
 grep -q 'operit_ios_tool_feed_persist' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 grep -q 'operit_ios_tool_feed_history' \
