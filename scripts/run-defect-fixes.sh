@@ -36,6 +36,7 @@ operit2-ios-tool-sheet.py
 operit2-ios-tool-feed-bridge.py
 operit2-ios-tool-feed-persist.py
 operit2-ios-tool-feed-history.py
+operit2-ios-tool-feed-disk.py
 operit2-ios-tool-live-wire.py
 "
 
@@ -88,6 +89,13 @@ grep -q 'operit_ios_tool_feed_persist' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 grep -q 'operit_ios_tool_feed_history' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolFeedPersistence.dart
+grep -q 'operit_ios_tool_feed_disk' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
+grep -q 'operit_ios_tool_feed_disk' \
+  apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
+grep -q 'operit_ios_tool_feed_disk' \
+  apps/flutter/app/lib/ui/main/components/DrawerContent.dart
 grep -q 'operit_ios_guest_memory_lite' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
