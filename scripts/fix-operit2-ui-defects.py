@@ -19,7 +19,11 @@
    inserted. The host channel `readClipboardImages` already exists, so the fix is
    to accept every paste cause.
 
-Each patch asserts on exact source text so an upstream change fails loudly.
+All three defects are fixed upstream as of v2.0.0-preview.53, so every section
+below is guarded twice: the marker text short-circuits the patch when the fix is
+already merged, and a missing anchor degrades to a skip instead of aborting the
+pipeline. Each section is decided independently because upstream merged them at
+different times.
 """
 from __future__ import annotations
 
@@ -27,10 +31,18 @@ from pathlib import Path
 
 REPO = Path.cwd()
 
+MARK_DELEGATE = "operit_ios_terminal_state_fix"
+MARK_TERMINAL = "operit_ios_default_terminal_fix"
+MARK_PASTE = "operit_ios_paste_image_fix"
+
 
 def patch_delegate() -> None:
     path = REPO / "core/crates/runtime/application/src/services/core/MessageProcessingDelegate.rs"
     source = path.read_text()
+
+    if MARK_DELEGATE in source:
+        print(f"MessageProcessingDelegate: {MARK_DELEGATE} already upstream, skip")
+        return
 
     broken = """                if self.cleanupRuntimeAfterTurn(chatId.clone(), turnId) {
                     self.finishChatExecutionForTurn(
@@ -65,7 +77,8 @@ def patch_delegate() -> None:
 
     count = source.count(broken)
     if count == 0:
-        raise SystemExit("MessageProcessingDelegate: expected error block not found")
+        print("MessageProcessingDelegate: error block not found, skip")
+        return
     path.write_text(source.replace(broken, fixed))
     print(f"MessageProcessingDelegate: patched {count} error branch(es)")
 
@@ -73,6 +86,10 @@ def patch_delegate() -> None:
 def patch_terminal_profiles() -> None:
     path = REPO / "apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart"
     source = path.read_text()
+
+    if MARK_TERMINAL in source:
+        print(f"TerminalProfilesSettings: {MARK_TERMINAL} already upstream, skip")
+        return
 
     broken = """  /// Saves a different default without modifying any launch profiles.
   void _selectDefault(TerminalProfileSettings settings, String? id) {
@@ -123,7 +140,8 @@ def patch_terminal_profiles() -> None:
   }"""
 
     if broken not in source:
-        raise SystemExit("TerminalProfilesSettings: _selectDefault not found")
+        print("TerminalProfilesSettings: _selectDefault not found, skip")
+        return
     source = source.replace(broken, fixed)
     source = source.replace(
         "onChanged: (id) => _selectDefault(settings, id),",
@@ -137,6 +155,10 @@ def patch_terminal_profiles() -> None:
         ": () => _selectDefault(settings, profile.id),",
         ": () => unawaited(_selectDefault(settings, profile.id)),",
     )
+    source = source.replace(
+        "onSelect: (profile) => _selectDefault(settings, profile.id),",
+        "onSelect: (profile) => unawaited(_selectDefault(settings, profile.id)),",
+    )
     path.write_text(source)
     print("TerminalProfilesSettings: patched _selectDefault and call sites")
 
@@ -144,6 +166,10 @@ def patch_terminal_profiles() -> None:
 def patch_paste_image() -> None:
     path = REPO / "apps/flutter/app/lib/ui/features/chat/components/style/input/common/ChatPastedImageHandler.dart"
     source = path.read_text()
+
+    if MARK_PASTE in source:
+        print(f"ChatPastedImageHandler: {MARK_PASTE} already upstream, skip")
+        return
 
     broken = """    if (widget.onPasteImages != null &&
         cause == SelectionChangedCause.keyboard) {
@@ -158,7 +184,8 @@ def patch_paste_image() -> None:
     }"""
 
     if broken not in source:
-        raise SystemExit("ChatPastedImageHandler: paste cause guard not found")
+        print("ChatPastedImageHandler: paste cause guard not found, skip")
+        return
     path.write_text(source.replace(broken, fixed))
     print("ChatPastedImageHandler: image paste now accepts every paste cause")
 
