@@ -10,14 +10,14 @@ import 'ToolCallFeed.dart';
 /// history sheet survive an app restart (Minis keeps tool blocks in history).
 ///
 /// One JSON file per chat under <appSupport>/tool_feed/<chatId>.json.
-/// - keeps at most [_maxItems] most recent calls per chat
+/// - keeps at most [_maxItems] most recent calls per chat (1000)
 /// - keeps each output up to [_maxOutput] chars (200k: whole real outputs)
 /// - the file is removed when the conversation is deleted
 /// - files untouched for 30+ days are pruned on startup (orphans)
 class ToolFeedPersistence {
   ToolFeedPersistence._();
 
-  static const int _maxItems = 200;
+  static const int _maxItems = 1000;
   static const int _maxOutput = 200000;  // operit_ios_tool_feed_disk_limit
   static final Map<String, Timer> _pending = <String, Timer>{};
   static bool _pruned = false;
