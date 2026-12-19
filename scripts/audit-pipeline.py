@@ -25,6 +25,12 @@ SKIP = {
     "operit2-ios-build-error-dump.py": "diagnostics helper, not a patch",
     "add-operit2-pasteboard-reader.py": "superseded by paste-native swizzle",
     "operit2-ios-terminal-paste-direct.py": "superseded by paste-native swizzle",
+    # spec 2.4 (stage2-ish): retired with the self-written ARM64 interpreter;
+    # the stage2 engine is OpenMinis/ish-arm64 (see scripts/build-ish-xcframework.sh)
+    "operit2-ios-guest-memory-lite.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
+    "operit2-ios-guest-rlimit.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
+    "operit2-ios-guest-fork.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
+    "operit2-ios-guest-pump.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
 }
 
 
