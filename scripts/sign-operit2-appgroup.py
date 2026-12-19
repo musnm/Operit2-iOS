@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Embed ONLY the App Group entitlement into Operit2 and its share extension.
+"""Embed the App Group and the sandbox-spec 1.4a entitlements into Operit2 and
+its share extension.
 
-Deliberately minimal. A previous attempt also injected platform-application,
-dynamic-codesigning, get-task-allow, run-unsigned-code and
-com.apple.private.cs.debugger. Those are platform-level entitlements: the system
-rejects an ordinary app that claims them, terminating it at launch with no
-crash log at all.
+The App Group is what FileManager.containerURL(forSecurityApplicationGroupIdentifier:)
+needs to resolve. On top of it, sandbox spec 1.4a requires these platform-level
+entitlements on an unrestricted install:
 
-TrollStore and other permanent-sign installs only need the App Group for
-FileManager.containerURL(forSecurityApplicationGroupIdentifier:) to resolve, so
-nothing else is written here.
+    platform-application
+    com.apple.private.security.no-sandbox
+    com.apple.private.security.no-container
+    com.apple.private.skip-library-validation
+
+get-task-allow, dynamic-codesigning and run-unsigned-code stay rejected by
+verify(): they change how the process is launched.
 
 Usage: sign-operit2-appgroup.py <Runner.app> [--mode adhoc|bare] [--team TEAMID]
 """
@@ -41,6 +44,10 @@ def entitlements_for(bundle_id: str, team: str) -> dict:
         "application-identifier": f"{team}.{bundle_id}",
         "com.apple.developer.team-identifier": team,
         "com.apple.security.application-groups": [APP_GROUP],
+        "platform-application": True,
+        "com.apple.private.security.no-sandbox": True,
+        "com.apple.private.security.no-container": True,
+        "com.apple.private.skip-library-validation": True,
     }
 
 
@@ -59,11 +66,11 @@ def verify(ldid: str, binary: Path) -> None:
     text = proc.stdout
     if APP_GROUP not in text:
         raise SystemExit(f"{APP_GROUP} missing from {binary}; dumped={text[:400]!r}")
-    for banned in ("platform-application", "get-task-allow",
+    for banned in ("get-task-allow",
                    "dynamic-codesigning", "run-unsigned-code"):
         if banned in text:
             raise SystemExit(f"{banned} must never be present (rejected at launch)")
-    log(f"verified {binary.name}: {APP_GROUP} only")
+    log(f"verified {binary.name}: {APP_GROUP} + platform entitlements")
 
 
 def main() -> int:
