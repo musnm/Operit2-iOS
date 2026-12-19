@@ -8,6 +8,16 @@ python3 .buildkit/scripts/audit-pipeline.py
 
 OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempotent.py operit2-ios-terminal-env-ui.py operit2-ios-browser-safe-js.py fix-operit2-clipboard-button.py"
 
+# spec 2.4 (stage2-ish): the four guest-* patches below patched the self-written
+# ARM64 interpreter (hosts/common/operit-linux-runtime/backends/arm64), which the
+# stage2 engine swap (OpenMinis/ish-arm64) replaces. They are RETIRED on this
+# branch — the script files stay in the repo (listed in audit-pipeline.py SKIP)
+# and can be restored by reverting this hunk:
+#   operit2-ios-guest-memory-lite.py  guest 512MB cap    -> ish-arm64 anon page limit
+#   operit2-ios-guest-rlimit.py       guest NOFILE 8192  -> ish-arm64 kernel rlimit
+#   operit2-ios-guest-fork.py         vfork/CLONE_PIDFD  -> ish-arm64 kernel fork
+#   operit2-ios-guest-pump.py         ORTRunBudget 8M    -> no ort_arm64_run pump
+
 # Order matters: installers first, then patches that edit the installed files.
 SCRIPTS="
 fix-operit2-ui-defects.py
@@ -27,10 +37,6 @@ operit2-ios-browser-safe-js.py
 operit2-ios-paste-any.py
 operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
-operit2-ios-guest-memory-lite.py
-operit2-ios-guest-rlimit.py
-operit2-ios-guest-fork.py
-operit2-ios-guest-pump.py
 operit2-ios-sandbox-stage1.py
 operit2-ios-sandbox-stage1-fix.py
 operit2-ios-paste-native.py
@@ -103,14 +109,10 @@ grep -q 'operit_ios_tool_feed_disk' \
   apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
 grep -q 'operit_ios_tool_feed_disk' \
   apps/flutter/app/lib/ui/main/components/DrawerContent.dart
-grep -q 'operit_ios_guest_memory_lite' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
+# spec 2.4 (stage2-ish): the guest-memory-lite / guest-rlimit / guest-fork
+# assertions are retired together with their patches (old interpreter only).
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
-grep -q 'operit_ios_guest_nofile_fix' \
-  hosts/common/operit-linux-runtime/backends/arm64/src/linux/process/resource_limits.cpp
-grep -q 'operit_ios_guest_fork_fix' \
-  hosts/common/operit-linux-runtime/backends/arm64/src/linux/syscall_process.cpp
-grep -q 'case 58:' hosts/common/operit-linux-runtime/backends/arm64/src/linux/syscalls.cpp
 # Sandbox stage 1 assertions.
 grep -q 'operit_ios_sandbox_stage1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 grep -q 'execution_threads = 1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
