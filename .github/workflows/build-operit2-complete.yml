@@ -20,8 +20,8 @@ on:
         default: 'off'
         type: choice
         options:
-          - off
-          - build
+          - 'off'
+          - 'build'
 permissions:
   contents: write
   actions: read
