@@ -198,7 +198,11 @@ class _ToolLiveSheetState extends State<ToolLiveSheet> {
     final detail = widget.feed.runDetail;
     final tools = items.map((e) => e.label).toSet().toList(growable: false);
     final toolText = tools.isEmpty ? '—' : tools.join('、');
-    final roundText = detail.rounds?.toString() ?? '—';
+    // Rounds are the calls captured in this run's feed; the bridge does not
+    // populate `runDetail.rounds`, so count the feed items instead.
+    final roundText = items.length.toString();
+    // Token usage is shown only when the run detail carries it; otherwise keep
+    // the placeholder instead of inventing a number.
     final tokenText = detail.tokens?.toString() ?? '—';
     return Container(
       decoration: BoxDecoration(
@@ -522,40 +526,12 @@ class _ToolLiveSheetState extends State<ToolLiveSheet> {
         label: const Text('停止'),
       ));
     }
-    if (item.kind == ToolKind.delegate) {
-      // [sub-agent] Steer / cancel / resume entry points. The app does not yet
-      // expose a public Dart API for child-agent control, so these are wired as
-      // placeholders: swap the body for the real call once it exists.
-      buttons.add(const SizedBox(width: 8));
-      buttons.add(OutlinedButton.icon(
-        onPressed: () => _subAgentAction(item, '指挥'),
-        icon: const Icon(Icons.alt_route, size: 16),
-        label: const Text('指挥'),
-      ));
-      buttons.add(const SizedBox(width: 8));
-      buttons.add(OutlinedButton.icon(
-        onPressed: () => _subAgentAction(item, '取消'),
-        icon: const Icon(Icons.cancel_outlined, size: 16),
-        label: const Text('取消'),
-      ));
-      buttons.add(const SizedBox(width: 8));
-      buttons.add(OutlinedButton.icon(
-        onPressed: () => _subAgentAction(item, '恢复'),
-        icon: const Icon(Icons.play_circle_outline, size: 16),
-        label: const Text('恢复'),
-      ));
-    }
+    // Sub-agent steer / cancel / resume controls are intentionally omitted:
+    // upstream preview.53 exposes no callable Dart steer / cancel / resume API
+    // for child sessions (sub-agents are a ToolPkg plugin with its own panel),
+    // so no placeholder buttons are shown here.
     if (buttons.isEmpty) return const SizedBox.shrink();
     return Wrap(spacing: 0, children: buttons);
-  }
-
-  void _subAgentAction(ToolCallItem item, String action) {
-    // TODO(sub-agent): route to the real steer/cancel/resume API when available.
-    // `item.subSessionId` carries the child session id when the delegate call
-    // provided one; leave the UI entry in place until the API lands.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('子代理$action：接口未接线（占位）')),
-    );
   }
 
   IconData _iconFor(ToolKind kind) {
