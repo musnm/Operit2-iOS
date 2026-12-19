@@ -31,6 +31,8 @@ operit2-ios-guest-memory-lite.py
 operit2-ios-guest-rlimit.py
 operit2-ios-guest-fork.py
 operit2-ios-guest-pump.py
+operit2-ios-sandbox-stage1.py
+operit2-ios-sandbox-stage1-fix.py
 operit2-ios-paste-native.py
 operit2-ios-tool-feed.py
 operit2-ios-tool-sheet.py
@@ -88,7 +90,6 @@ test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/Too
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveBar.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
 test -f apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
-# Feed patches must actually have landed on the installed files.
 grep -q 'operit_ios_tool_feed_structured' \
   apps/flutter/app/lib/ui/features/chat/components/part/StructuredMessagePartRenderer.dart
 grep -q 'operit_ios_tool_feed_persist' \
@@ -106,9 +107,18 @@ grep -q 'operit_ios_guest_memory_lite' apps/flutter/app/ios/Runner/Arm64Terminal
 grep -q 'operit_ios_system_terminal_fix' \
   hosts/common/operit-host-native-terminal/src/lib.rs
 grep -q 'operit_ios_guest_nofile_fix' \
-  hosts/ios/linux-runtime/src/linux/process/resource_limits.cpp
+  hosts/common/operit-linux-runtime/backends/arm64/src/linux/process/resource_limits.cpp
 grep -q 'operit_ios_guest_fork_fix' \
-  hosts/ios/linux-runtime/src/linux/syscall_process.cpp
-grep -q 'case 58:' hosts/ios/linux-runtime/src/linux/syscalls.cpp
+  hosts/common/operit-linux-runtime/backends/arm64/src/linux/syscall_process.cpp
+grep -q 'case 58:' hosts/common/operit-linux-runtime/backends/arm64/src/linux/syscalls.cpp
+# Sandbox stage 1 assertions.
+grep -q 'operit_ios_sandbox_stage1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
+grep -q 'execution_threads = 1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
+grep -q 'ORTRunBudget = 250000' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
+grep -q 'std::min<uint64_t>(4096' hosts/common/operit-linux-runtime/backends/arm64/src/runtime/parallel.cpp
+grep -q 'platform-application' apps/flutter/app/ios/Runner/Runner.entitlements
+grep -q 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
+grep -q 'operit_ios_sandbox_stage1_profiles' \
+  core/crates/foundation/host-api/src/ProfileTerminalHost.rs
 
 echo "All defect fixes applied and verified"
