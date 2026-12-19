@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Embed the App Group and the sandbox-spec 1.4a entitlements into Operit2 and
-its share extension.
+"""Embed the App Group (+ the safe platform entitlements) into Operit2 and its
+share extension.
 
-The App Group is what FileManager.containerURL(forSecurityApplicationGroupIdentifier:)
-needs to resolve. On top of it, sandbox spec 1.4a requires these platform-level
-entitlements on an unrestricted install:
-
+Build 108 crashed at launch after adding all four sandbox-spec 1.4a keys. The
+most likely culprit is `com.apple.private.security.no-container` (the app loses
+its data container, so path_provider/Flutter storage init dies at startup).
+Keep only the two that do not change the container:
     platform-application
-    com.apple.private.security.no-sandbox
-    com.apple.private.security.no-container
     com.apple.private.skip-library-validation
-
-get-task-allow, dynamic-codesigning and run-unsigned-code stay rejected by
-verify(): they change how the process is launched.
+(`no-sandbox` / `no-container` removed until verified.)
 
 Usage: sign-operit2-appgroup.py <Runner.app> [--mode adhoc|bare] [--team TEAMID]
 """
@@ -45,8 +41,6 @@ def entitlements_for(bundle_id: str, team: str) -> dict:
         "com.apple.developer.team-identifier": team,
         "com.apple.security.application-groups": [APP_GROUP],
         "platform-application": True,
-        "com.apple.private.security.no-sandbox": True,
-        "com.apple.private.security.no-container": True,
         "com.apple.private.skip-library-validation": True,
     }
 
