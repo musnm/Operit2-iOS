@@ -459,19 +459,12 @@ extern "C" int ort_arm64_load(ort_arm64_vm *vm, const char *executable,
     }
     envp_blob[position] = '\0';
 
-    // Validate that the executable exists in the host rootfs directory.
-    char host_path[PATH_MAX * 2];
-    int written = snprintf(host_path, sizeof(host_path), "%s%s",
-                           vm->root_directory, executable);
-    struct stat info;
-    if (written < 0 || (size_t) written >= sizeof(host_path) ||
-        stat(host_path, &info) != 0) {
-        free(argv_blob);
-        free(envp_blob);
-        ORTShimSetError("ARM64 runtime shim: executable not found in rootfs: %s",
-                        executable);
-        return -1;
-    }
+    // Do not probe the host root_directory here. The iSH VFS resolves the
+    // guest path after mount_root() (realfs/fakefs and bind mounts are all
+    // visible there), whereas a host stat() misses bind-mounted paths and
+    // resolves absolute symlinks like Alpine's /bin/sh -> /bin/busybox
+    // against the host root instead of the guest root. Let do_execve() in
+    // ORTStartTask() report ENOENT/EACCES from the mounted filesystem.
 
     free(vm->argv_blob);
     free(vm->envp_blob);
