@@ -17,6 +17,7 @@ ENT = ROOT / "apps/flutter/app/ios/Runner/Runner.entitlements"
 PAR = ROOT / "hosts/common/operit-linux-runtime/backends/arm64/src/runtime/parallel.cpp"
 TERM = ROOT / "hosts/ios/src/terminal.rs"
 PROF = ROOT / "core/crates/foundation/host-api/src/ProfileTerminalHost.rs"
+PBX = ROOT / "apps/flutter/app/ios/Runner.xcodeproj/project.pbxproj"
 
 
 def subst(path: Path, old: str, new: str, label: str) -> None:
@@ -29,6 +30,34 @@ def subst(path: Path, old: str, new: str, label: str) -> None:
         return
     path.write_text(src.replace(old, new, 1))
     print(f"stage1: {label} patched")
+
+
+def patch_pbx_libsearch() -> None:
+    """Add build-ish/lib/ios-arm64 to LIBRARY_SEARCH_PATHS for all Runner configs.
+
+    The Xcode link step resolves the libishcore library passed by the stage2
+    link patch via -lishcore; without this path the linker fails with
+    "Library not found for -lishcore".
+    """
+    if not PBX.is_file():
+        print("stage1: project.pbxproj missing, libsearch skipped")
+        return
+    src = PBX.read_text()
+    marker = "$(SRCROOT)/../../../../build-ish/lib/ios-arm64"
+    if marker in src:
+        print("stage1: LIBRARY_SEARCH_PATHS already has build-ish")
+        return
+    pat = re.compile(r'^(\s*)"\$\(DERIVED_FILE_DIR\)/Arm64Runtime",\s*$', re.M)
+
+    def repl(m: re.Match[str]) -> str:
+        return m.group(0) + "\n" + m.group(1) + '"' + marker + '",'
+
+    new, n = pat.subn(repl, src)
+    if n == 0:
+        print("stage1: LIBRARY_SEARCH_PATHS anchor not found, skipped")
+        return
+    PBX.write_text(new)
+    print(f"stage1: LIBRARY_SEARCH_PATHS += build-ish lib ({n} configs)")
 
 
 def main() -> int:
@@ -137,6 +166,9 @@ def main() -> int:
                 print("stage1: profiles kept, default falls back to an available profile")
             else:
                 print("stage1: profile retain block not recognised, skipped")
+
+    # stage2: make -lishcore resolvable
+    patch_pbx_libsearch()
 
     print("stage1: done")
     return 0
