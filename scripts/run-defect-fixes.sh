@@ -48,6 +48,7 @@ operit2-ios-tool-feed-persist.py
 operit2-ios-tool-feed-history.py
 operit2-ios-tool-feed-disk.py
 operit2-ios-tool-live-wire.py
+operit2-ios-tool-param-tolerant.py
 "
 
 for s in $SCRIPTS; do
@@ -122,5 +123,10 @@ grep -q 'platform-application' apps/flutter/app/ios/Runner/Runner.entitlements
 grep -q 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
 grep -q 'operit_ios_sandbox_stage1_profiles' \
   core/crates/foundation/host-api/src/ProfileTerminalHost.rs
+# Tool parameter tolerance (unknown / undefined params no longer kill a call).
+grep -q 'operit_ios_tool_param_tolerant' \
+  core/crates/plugin/sdk/src/JsExecutionRuntimeBridge.script.js
+grep -q 'operit_ios_tool_param_tolerant' \
+  core/crates/plugin/javascript-bridge/src/javascript/JsToolManager.rs
 
 echo "All defect fixes applied and verified"
