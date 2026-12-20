@@ -15,7 +15,7 @@ on:
         required: false
         default: ''
       ish_engine:
-        description: 'stage2-ish only: off = legacy ARM64 interpreter; build = also build + package OpenMinis/ish-arm64 xcframework (not linked into Runner yet)'
+        description: 'stage2-ish only: off = legacy ARM64 interpreter; build = also build OpenMinis/ish-arm64 xcframework and link it into Runner with the ort_arm64 shim'
         required: false
         default: 'off'
         type: choice
@@ -153,6 +153,12 @@ jobs:
       - name: Apply defect fixes
         run: bash .buildkit/scripts/run-defect-fixes.sh
 
+      - name: Patch iOS project for iSH ARM64 runtime link (stage2)
+        if: ${{ github.event.inputs.ish_engine == 'build' }}
+        run: |
+          set -euo pipefail
+          python3 .buildkit/scripts/patch-ios-ish-link.py 2>&1 | tee diagnostics/ish-link-patch.log
+
       - name: Type-check the patched plugin package
         run: |
           set -euo pipefail
@@ -220,9 +226,10 @@ jobs:
           fi
           command -v ldid
 
-      # ---- stage2-ish: OpenMinis/ish-arm64 xcframework (spec 2.1) ----------
-      # Build-only for now: the xcframework is produced and uploaded as an
-      # artifact; linking it into Runner (spec 2.2/2.3) is a later commit.
+      # ---- stage2-ish: OpenMinis/ish-arm64 xcframework (spec 2.1/2.2) ------
+      # Builds the xcframework, then (when ish_engine=build) patch-ios-ish-link.py
+      # has already added libishcore.a, include paths, ldflags and the
+      # ish_runtime_shim.mm ort_arm64_* stubs to the Runner target.
       - name: Cache iSH ARM64 meson build
         if: ${{ github.event.inputs.ish_engine == 'build' }}
         uses: actions/cache@v4
@@ -372,7 +379,7 @@ jobs:
           PRE=""
           if [ "$BUILDKIT_REF" != "main" ]; then PRE="--prerelease"; fi
           if [ "$ISH_ENGINE" = "build" ]; then
-            ENGINE_NOTE="stage2 ish-arm64 xcframework built (artifact ish-arm64-xcframework-${GITHUB_RUN_ID}, not linked into Runner yet)."
+            ENGINE_NOTE="stage2 ish-arm64 xcframework built and linked into Runner via the ort_arm64 shim (artifact ish-arm64-xcframework-${GITHUB_RUN_ID})."
           else
             ENGINE_NOTE="engine: legacy built-in ARM64 interpreter."
           fi
