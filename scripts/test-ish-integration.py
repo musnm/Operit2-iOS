@@ -16,18 +16,7 @@ assert 'operit_ios_ish_memory_governor_boot_v1' in workflow
 
 pbx='''/* Begin PBXBuildFile section */\n/* End PBXBuildFile section */\n/* Begin PBXFileReference section */\n/* End PBXFileReference section */\n3D2A10282D000001003D2A10 /* Arm64RootFilesystem.h */,\n3D2A10312D000001003D2A10 /* liboperit_arm64.a */,\n3D2A10262D000001003D2A10 /* Arm64RootFilesystem.mm in Sources */,\n3D2A10302D000001003D2A10 /* liboperit_arm64.a in Frameworks */,\n'''
 for ident in ['97C147061CF9000F007C117D','97C147071CF9000F007C117D','249021D4217E4FDB00AE95B9']:
- pbx += f'''\t\t{ident} /* Fixture */ = {{
-\t\t\tbuildSettings = {{
-\t\t\t\tHEADER_SEARCH_PATHS = (
-\t\t\t\t\t"$(inherited)",
-\t\t\t\t);
-\t\t\t\tOTHER_LDFLAGS = (
-\t\t\t\t\t"$(inherited)",
-\t\t\t\t);
-\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
-\t\t\t}};
-\t\t}};
-'''
+ pbx += f'''\t\t{ident} /* Fixture */ = {{\n\t\t\tbuildSettings = {{\n\t\t\t\tHEADER_SEARCH_PATHS = (\n\t\t\t\t\t"$(inherited)",\n\t\t\t\t);\n\t\t\t\tOTHER_LDFLAGS = (\n\t\t\t\t\t"$(inherited)",\n\t\t\t\t);\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;\n\t\t\t}};\n\t\t}};\n'''
 with tempfile.TemporaryDirectory(prefix='ish-link-fixture-') as td:
  root=Path(td); runner=root/'apps/flutter/app/ios/Runner'; runner.mkdir(parents=True)
  (root/'apps/flutter/app/ios/Runner.xcodeproj').mkdir(parents=True)
