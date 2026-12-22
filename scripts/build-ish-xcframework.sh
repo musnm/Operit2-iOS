@@ -86,6 +86,7 @@ log "work dir  : $ISH_WORK_DIR"
 log "out dir   : $ISH_OUT_DIR"
 log "ish pin   : $ISH_ARM64_COMMIT"
 log "cc / jobs : $ISH_CC / $ISH_JOBS"
+log "jit / emit : $JIT_OPT / $JIT_OPT"
 
 # ------------------------------------------------------------------- source --
 ISH_SRC_DIR="$ISH_WORK_DIR/src"
@@ -139,6 +140,30 @@ else
     log "source ready: $ISH_SRC_DIR"
 fi
 
+# ---------------------------------------------------------- pinned JIT safety --
+# map_dual() owns partial-map cleanup; keep runtime failure on the gadget path.
+JIT_SOURCE="$ISH_SRC_DIR/asbestos/guest-arm64/jit.c"
+if [ -f "$JIT_SOURCE" ]; then
+    python3 - "$JIT_SOURCE" <<'PYJIT'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1]); text = p.read_text()
+marker = "/* operit_ios_jit_dualmap_gadget_fallback_v1 */"
+anchor = "    if (!have_region && !have_images) {"
+if marker not in text:
+    if text.count(anchor) != 1:
+        raise SystemExit("jit.c fallback anchor must match exactly once")
+    fallback = "    if (!have_region) {\n        /* map_dual/map_jit failed: clear partial state and keep gadget execution. */\n        region = NULL;\n        rw_delta = 0;\n        dual_map = false;\n    }\n"
+    map_anchor = "    bool have_images = aot_nregistered > 0;"
+    if text.count(map_anchor) != 1:
+        raise SystemExit("jit.c post-map anchor must match exactly once")
+    text = text.replace(map_anchor, marker + "\n" + fallback + map_anchor, 1)
+    p.write_text(text)
+PYJIT
+else
+    die "pinned iSH jit.c not found: $JIT_SOURCE"
+fi
+
 # ------------------------------------------------------------- cross / build --
 write_cross_file() {   # $1=sdk  $2=target triple  $3=output file
     local sdk="$1" triple="$2" out="$3" sdk_path
@@ -181,7 +206,7 @@ build_slice() {   # $1=slice name  $2=sdk  $3=target triple
         if ! meson setup --reconfigure "$build_dir" "$ISH_SRC_DIR" --cross-file "$cross_file" \
                 -Dguest_arch=arm64 --buildtype=release \
                 -Dkernel=ish -Dengine=asbestos -Dlog_handler="$ISH_LOG_HANDLER" \
-                -Djit="$JIT_OPT" -Djit_emit=false \
+                -Djit="$JIT_OPT" -Djit_emit="$JIT_OPT" \
                 -Doffload_test_symbol=false -Doffload_test_prebuilt=false \
                 > "$setup_log" 2>&1; then
             tail -40 "$setup_log" >&2
@@ -193,7 +218,7 @@ build_slice() {   # $1=slice name  $2=sdk  $3=target triple
         if ! meson setup "$build_dir" "$ISH_SRC_DIR" --cross-file "$cross_file" \
                 -Dguest_arch=arm64 --buildtype=release \
                 -Dkernel=ish -Dengine=asbestos -Dlog_handler="$ISH_LOG_HANDLER" \
-                -Djit="$JIT_OPT" -Djit_emit=false \
+                -Djit="$JIT_OPT" -Djit_emit="$JIT_OPT" \
                 -Doffload_test_symbol=false -Doffload_test_prebuilt=false \
                 > "$setup_log" 2>&1; then
             tail -40 "$setup_log" >&2
@@ -313,6 +338,7 @@ ISH_SLICES='$SLICES'
 ISH_XCFRAMEWORK='$ISH_XCFRAMEWORK'
 ISH_INCLUDE_DIR='$ISH_OUT_DIR/include'
 ISH_LIB_DIR='$DEVICE_LIB_DIR'
+ISH_JIT='$JIT_OPT'
 EOF
 
 python3 - "$ISH_OUT_DIR" "$ISH_ARM64_COMMIT" "$ISH_DEPLOYMENT_TARGET" "$SLICES" "$ISH_LOG_HANDLER" "$JIT_OPT" <<'PY'
@@ -338,6 +364,7 @@ manifest = {
     'deployment_target': target,
     'log_handler': log_handler,
     'jit': jit == 'true',
+    'jit_emit': jit == 'true',
     'slices': slices.split(),
     'xcframework': os.path.isdir(os.path.join(out, 'ISHCore.xcframework')),
     'libs': libs,
