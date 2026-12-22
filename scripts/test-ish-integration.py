@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Dry-run the actual link patch against a minimal source fixture."""
 from pathlib import Path
-import os, subprocess, tempfile
+import subprocess, tempfile
 ROOT=Path(__file__).resolve().parent
+# The script is checked out as .buildkit/scripts in CI. The app checkout root
+# is therefore two parents above this file; local kit-root runs remain supported.
+KIT_ROOT=ROOT.parent
+APP_ROOT=ROOT.parent.parent
 build=(ROOT/'build-ish-xcframework.sh').read_text()
-workflow=(ROOT.parent/'.github/workflows/build-operit2-complete.yml').read_text()
+workflow_path=APP_ROOT/'.github/workflows/build-operit2-complete.yml'
+if not workflow_path.is_file():
+    workflow_path=KIT_ROOT/'.github/workflows/build-operit2-complete.yml'
+workflow=workflow_path.read_text()
 assert build.count('-Djit_emit="$JIT_OPT"') == 2
 assert "'jit_emit': jit == 'true'" in build and "ISH_JIT='$JIT_OPT'" in build
 assert 'region = NULL;' in build and 'dual_map = false;' in build and 'gadget execution' in build
@@ -23,7 +30,12 @@ with tempfile.TemporaryDirectory(prefix='ish-link-fixture-') as td:
  (root/'apps/flutter/app/ios/Runner.xcodeproj/project.pbxproj').write_text(pbx)
  (root/'diagnostics').mkdir()
  (runner/'Arm64TerminalBridge.mm').write_text('#include <unistd.h>\nvoid fixture(){\n  config.resident_memory_limit = 512ULL * 1024 * 1024;\n}\n')
- cmd=['python3',str(ROOT/'patch-ios-ish-link.py')]
+ # Run from app root; patch script resolves its own .buildkit siblings only in CI,
+ # so place the kit's three required files in a fixture .buildkit directory.
+ kit=root/'.buildkit/scripts';kit.mkdir(parents=True)
+ for name in ['patch-ios-ish-link.py','ish_runtime_shim.mm','ish_memory_governor.inc']:
+  (kit/name).write_bytes((ROOT/name).read_bytes())
+ cmd=['python3',str(kit/'patch-ios-ish-link.py')]
  res=subprocess.run(cmd,cwd=root,capture_output=True,text=True)
  if res.returncode: raise SystemExit(res.stdout+res.stderr)
  shim=(runner/'ish_runtime_shim.mm').read_text()
