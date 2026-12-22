@@ -255,13 +255,17 @@ jobs:
           fi
           meson --version
 
-      - name: Validate stage2 iSH memory and JIT fixtures
+      - name: Validate iSH memory fixture
         if: ${{ github.event.inputs.ish_engine == 'build' }}
-        run: |
-          set -euo pipefail
-          python3 .buildkit/scripts/test-ish-memory.py
-          python3 .buildkit/scripts/test-ish-integration.py
-          swiftc -parse apps/flutter/app/ios/Shared/IncomingFileStore.swift
+        run: python3 .buildkit/scripts/test-ish-memory.py
+
+      - name: Validate iSH link fixture
+        if: ${{ github.event.inputs.ish_engine == 'build' }}
+        run: python3 .buildkit/scripts/test-ish-integration.py
+
+      - name: Parse IncomingFileStore Swift
+        if: ${{ github.event.inputs.ish_engine == 'build' }}
+        run: swiftc -parse apps/flutter/app/ios/Shared/IncomingFileStore.swift 2>&1 | tee diagnostics/swift-parse.log
 
       - name: Build iSH ARM64 xcframework (stage2)
         if: ${{ github.event.inputs.ish_engine == 'build' }}
