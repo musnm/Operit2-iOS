@@ -17,8 +17,6 @@ prefix = r'''
 #include <cstdlib>
 #include <cstring>
 #if defined(__APPLE__)
-// Avoid duplicate symbols against macOS System library. Definitions below
-// must use extern "C" to match the declarations retained in the governor body.
 #define mach_task_self mock_mach_task_self
 #define task_info mock_task_info
 #define os_proc_available_memory mock_os_proc_available_memory
@@ -93,12 +91,24 @@ int main(int argc,char**argv){
  puts("PASS valid sample, failures, overflow, host pages, timer, pressure hysteresis");
 }
 '''
+
+def must(cmd):
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode:
+        # GitHub annotations keep the macOS-only compile/link error visible
+        # even when the raw job log exceeds the API response window.
+        diagnostic = (result.stdout + result.stderr).strip()
+        encoded = diagnostic.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+        print('::error::ish-memory fixture failed: ' + encoded[-1800:])
+        raise SystemExit(result.returncode)
+    return result
+
 with tempfile.TemporaryDirectory(prefix='ish-memory-tests-') as temp:
     d=Path(temp)
     (d/'test.cpp').write_text(prefix+'\n'+body+'\n'+suffix)
     compiler=shutil.which('clang++')
     if not compiler: raise SystemExit('clang++ is required')
-    subprocess.run([compiler,'-std=c++17','-fblocks',str(d/'test.cpp'),'-o',str(d/'test')],check=True)
-    subprocess.run([str(d/'test')],check=True)
-    subprocess.run([str(d/'test'),'no-timer'],check=True)
+    must([compiler,'-std=c++17','-fblocks',str(d/'test.cpp'),'-o',str(d/'test')])
+    must([str(d/'test')])
+    must([str(d/'test'),'no-timer'])
 print('Memory mocks passed. This is not an Apple SDK/device runtime test.')
