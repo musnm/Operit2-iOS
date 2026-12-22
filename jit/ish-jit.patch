@@ -1,0 +1,7 @@
+--- a/jit.c
++++ b/jit.c
+@@
++/* ORT_JIT_STATUS_API: exported diagnostics; call before kernel start. */
++bool jit_runtime_enabled(void) { return jit_on; }
++bool jit_runtime_has_region(void) { return region != NULL && !region_full; }
++size_t jit_runtime_describe(char *buf, size_t size) { return jit_describe(buf, size); }
