@@ -17,7 +17,8 @@ prefix = r'''
 #include <cstdlib>
 #include <cstring>
 #if defined(__APPLE__)
-// Avoid duplicate symbols against the real macOS SDK/System library.
+// Avoid duplicate symbols against macOS System library. Definitions below
+// must use extern "C" to match the declarations retained in the governor body.
 #define mach_task_self mock_mach_task_self
 #define task_info mock_task_info
 #define os_proc_available_memory mock_os_proc_available_memory
@@ -41,11 +42,11 @@ static uint64_t fake_available=9000,installed_limit,installed_avail;
 static bool installed_critical;
 static long installed_pages;
 #if defined(__APPLE__)
-static int mock_mach_task_self(){return 1;}
-static int mock_task_info(int,int,task_info_t out,unsigned* n){*n=fake_count;if(fake_result==0)*reinterpret_cast<task_vm_info_data_t*>(out)=fake_info;return fake_result;}
-static uint64_t mock_os_proc_available_memory(){return fake_available;}
-static void mock_ish_set_anon_page_limit(long n){installed_pages=n;}
-static void mock_ish_set_memory_status(uint64_t l,uint64_t a,bool c){installed_limit=l;installed_avail=a;installed_critical=c;}
+extern "C" int mock_mach_task_self(){return 1;}
+extern "C" int mock_task_info(int,int,task_info_t out,unsigned* n){*n=fake_count;if(fake_result==0)*reinterpret_cast<task_vm_info_data_t*>(out)=fake_info;return fake_result;}
+extern "C" uint64_t mock_os_proc_available_memory(){return fake_available;}
+extern "C" void mock_ish_set_anon_page_limit(long n){installed_pages=n;}
+extern "C" void mock_ish_set_memory_status(uint64_t l,uint64_t a,bool c){installed_limit=l;installed_avail=a;installed_critical=c;}
 #else
 extern "C" int mach_task_self(){return 1;}
 extern "C" int task_info(int,int,task_info_t out,unsigned* n){*n=fake_count;if(fake_result==0)*reinterpret_cast<task_vm_info_data_t*>(out)=fake_info;return fake_result;}
