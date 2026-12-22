@@ -9,9 +9,9 @@ What it does (idempotent):
   1. copies .buildkit/scripts/ish_runtime_shim.mm into
      apps/flutter/app/ios/Runner/ish_runtime_shim.mm and adds it to the Runner
      target's Sources build phase;
-  2. adds build-ish/lib/ios-arm64/libishcore.a as a PBXFileReference and a file
-     in the Runner Frameworks build phase (the legacy liboperit_arm64.a stays
-     linked untouched);
+  2. adds build-ish/lib/ios-arm64/libishcore.a as a PBXFileReference and a
+     file in the Runner Frameworks build phase (the legacy liboperit_arm64.a
+     stays linked untouched);
   3. for every Runner target build configuration (Debug/Profile/Release):
        HEADER_SEARCH_PATHS += $(SRCROOT)/../../../../build-ish/include
                              $(SRCROOT)/../../../../build-ish/include/app
