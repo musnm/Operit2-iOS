@@ -39,6 +39,7 @@ operit2-ios-tool-feed-history.py
 operit2-ios-tool-feed-disk.py
 operit2-ios-tool-live-wire.py
 operit2-ios-tool-param-tolerant.py
+operit2-ios-selective-minis.py
 "
 
 for s in $SCRIPTS; do
@@ -106,5 +107,8 @@ check_marker 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
 check_marker 'operit_ios_sandbox_stage1_profiles' core/crates/foundation/host-api/src/ProfileTerminalHost.rs
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/sdk/src/JsExecutionRuntimeBridge.script.js
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/javascript-bridge/src/javascript/JsToolManager.rs
+
+check_marker 'operit_ios_selective_cache_budget' core/crates/provider/services/src/chat/llmprovider/ClaudeProvider.rs
+check_marker 'operit_ios_selective_inbox_fallback' apps/flutter/app/ios/Shared/IncomingFileStore.swift
 
 echo "All defect fixes applied and verified"
