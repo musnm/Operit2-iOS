@@ -18,9 +18,13 @@ SCRIPTS_DIR = ROOT / ".buildkit/scripts"
 SH = SCRIPTS_DIR / "run-defect-fixes.sh"
 
 SKIP = {
+    "patch-ios-ish-link.py": "independent conditional workflow step: ish_engine=build",
+    "integrate-selective-minis.py": "one-shot build-kit integration, not an app patch",
+    "test-selective-minis.py": "workflow regression-test step",
     "prepare-operit2-ios16.py": "workflow step: compatibility overlay",
     "validate-operit2-ios16.py": "workflow step: compatibility gate",
     "sign-operit2-appgroup.py": "workflow step: signing",
+    "patch-ios-ish-link.py": "workflow step: iSH link; conditional on ish_engine=build",
     "operit2-ios-terminal-system-profile.py": "invoked by operit2-ios-execution-overlay.py",
     "operit2-ios-build-error-dump.py": "diagnostics helper, not a patch",
     "add-operit2-pasteboard-reader.py": "superseded by paste-native swizzle",
