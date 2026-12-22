@@ -9,7 +9,7 @@ on:
       build_number:
         description: 'CFBundleVersion (integer)'
         required: false
-        default: '116'
+        default: '117'
       buildkit_ref:
         description: 'Operit2-iOS build-kit ref (default: the ref this workflow runs on)'
         required: false
@@ -158,6 +158,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 .buildkit/scripts/patch-ios-ish-link.py 2>&1 | tee diagnostics/ish-link-patch.log
+          grep -q 'operit_ios_ish_memory_governor_header_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
+          grep -q 'operit_ios_ish_memory_governor_body_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
+          grep -q 'operit_ios_ish_memory_governor_boot_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
+          grep -q 'operit_ios_ish_jit_default_on_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
+          grep -q 'operit_ios_stage2_memory_budget_v1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 
       - name: Type-check the patched plugin package
         run: |
@@ -250,6 +255,14 @@ jobs:
           fi
           meson --version
 
+      - name: Validate stage2 iSH memory and JIT fixtures
+        if: ${{ github.event.inputs.ish_engine == 'build' }}
+        run: |
+          set -euo pipefail
+          python3 .buildkit/scripts/test-ish-memory.py
+          python3 .buildkit/scripts/test-ish-integration.py
+          swiftc -parse apps/flutter/app/ios/Shared/IncomingFileStore.swift
+
       - name: Build iSH ARM64 xcframework (stage2)
         if: ${{ github.event.inputs.ish_engine == 'build' }}
         timeout-minutes: 90
@@ -258,6 +271,7 @@ jobs:
           ISH_DEPLOYMENT_TARGET: '16.0'
           ISH_LOG_HANDLER: nslog
           ISH_BUILD_SIMULATOR: '0'
+          ISH_JIT: '1'
         run: |
           set -euo pipefail
           bash .buildkit/scripts/build-ish-xcframework.sh 2>&1 | tee diagnostics/ish-build.log
@@ -328,12 +342,12 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number ${{ github.event.inputs.build_number || '116' }} 2>&1 | tee diagnostics/ios.log
+            --build-number ${{ github.event.inputs.build_number || '117' }} 2>&1 | tee diagnostics/ios.log
 
       - name: Verify actual app build number
         run: |
           ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' apps/flutter/app/build/ios/iphoneos/Runner.app/Info.plist)
-          EXPECTED="${{ github.event.inputs.build_number || '116' }}"
+          EXPECTED="${{ github.event.inputs.build_number || '117' }}"
           echo "App build: $ACTUAL; expected: $EXPECTED"
           test "$ACTUAL" = "$EXPECTED"
 
