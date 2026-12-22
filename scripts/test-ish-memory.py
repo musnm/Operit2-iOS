@@ -16,7 +16,16 @@ prefix = r'''
 #include <unistd.h>
 #include <cstdlib>
 #include <cstring>
+#if defined(__APPLE__)
+// Avoid duplicate symbols against the real macOS SDK/System library.
+#define mach_task_self mock_mach_task_self
+#define task_info mock_task_info
+#define os_proc_available_memory mock_os_proc_available_memory
+#define ish_set_anon_page_limit mock_ish_set_anon_page_limit
+#define ish_set_memory_status mock_ish_set_memory_status
+#else
 void *_NSConcreteGlobalBlock[32];
+#endif
 using kern_return_t=int;
 using mach_msg_type_number_t=unsigned;
 using task_info_t=int*;
@@ -31,11 +40,19 @@ static int fake_result=0;
 static uint64_t fake_available=9000,installed_limit,installed_avail;
 static bool installed_critical;
 static long installed_pages;
+#if defined(__APPLE__)
+static int mock_mach_task_self(){return 1;}
+static int mock_task_info(int,int,task_info_t out,unsigned* n){*n=fake_count;if(fake_result==0)*reinterpret_cast<task_vm_info_data_t*>(out)=fake_info;return fake_result;}
+static uint64_t mock_os_proc_available_memory(){return fake_available;}
+static void mock_ish_set_anon_page_limit(long n){installed_pages=n;}
+static void mock_ish_set_memory_status(uint64_t l,uint64_t a,bool c){installed_limit=l;installed_avail=a;installed_critical=c;}
+#else
 extern "C" int mach_task_self(){return 1;}
 extern "C" int task_info(int,int,task_info_t out,unsigned* n){*n=fake_count;if(fake_result==0)*reinterpret_cast<task_vm_info_data_t*>(out)=fake_info;return fake_result;}
 extern "C" uint64_t os_proc_available_memory(){return fake_available;}
 extern "C" void ish_set_anon_page_limit(long n){installed_pages=n;}
 extern "C" void ish_set_memory_status(uint64_t l,uint64_t a,bool c){installed_limit=l;installed_avail=a;installed_critical=c;}
+#endif
 using dispatch_source_t=struct FakeSource*;
 using dispatch_queue_t=int*;
 using dispatch_block_t=void (^)(void);
