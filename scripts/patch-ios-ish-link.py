@@ -9,9 +9,9 @@ What it does (idempotent):
   1. copies .buildkit/scripts/ish_runtime_shim.mm into
      apps/flutter/app/ios/Runner/ish_runtime_shim.mm and adds it to the Runner
      target's Sources build phase;
-  2. adds build-ish/lib/ios-arm64/libishcore.a as a PBXFileReference and a
-     file in the Runner Frameworks build phase (the legacy liboperit_arm64.a
-     stays linked untouched);
+  2. adds build-ish/lib/ios-arm64/libishcore.a as a PBXFileReference and a file
+     in the Runner Frameworks build phase (the legacy liboperit_arm64.a stays
+     linked untouched);
   3. for every Runner target build configuration (Debug/Profile/Release):
        HEADER_SEARCH_PATHS += $(SRCROOT)/../../../../build-ish/include
                              $(SRCROOT)/../../../../build-ish/include/app
@@ -33,6 +33,11 @@ root = Path.cwd()
 ios = root / "apps/flutter/app/ios"
 pbx_path = ios / "Runner.xcodeproj/project.pbxproj"
 shim_src = Path(__file__).resolve().parent / "ish_runtime_shim.mm"
+governor_src = Path(__file__).resolve().parent / "ish_memory_governor.inc"
+bridge_dst = ios / "Runner/Arm64TerminalBridge.mm"
+HEADER_MARK = "// operit_ios_ish_memory_governor_header_v1"
+BODY_MARK = "// operit_ios_ish_memory_governor_body_v1"
+BUDGET_MARK = "// operit_ios_stage2_memory_budget_v1"
 shim_dst = ios / "Runner/ish_runtime_shim.mm"
 diagnostics = root / "diagnostics"
 
@@ -99,12 +104,60 @@ if not shim_src.is_file():
 if not shim_dst.parent.is_dir():
     fail(f"Runner directory not found: {shim_dst.parent}")
 
-shim_dst.write_bytes(shim_src.read_bytes())
-if shim_dst.read_bytes() != shim_src.read_bytes():
-    fail("failed to copy ish_runtime_shim.mm into Runner/")
+# Always derive the destination from the pristine source, then apply marked, idempotent edits.
+shim_text = shim_src.read_text()
+if not governor_src.is_file():
+    fail(f"shared memory governor not found: {governor_src}")
+inc = governor_src.read_text()
+header = "\n".join(line for line in inc.splitlines() if line.startswith("#include "))
+body = "\n".join(line for line in inc.splitlines() if not line.startswith("#include "))
+if shim_text.count(HEADER_MARK) > 1: fail("governor header marker is not unique")
+if shim_text.count(BODY_MARK) > 1: fail("governor body marker is not unique")
+if shim_text.count("operit_ios_ish_memory_governor_boot_v1") > 1: fail("governor boot marker is not unique")
+if shim_text.count("operit_ios_ish_jit_default_on_v1") > 1: fail("JIT default marker is not unique")
+if HEADER_MARK not in shim_text:
+    anchor = "#include <unistd.h>\n"
+    if shim_text.count(anchor) != 1: fail("shim include anchor must match exactly once")
+    shim_text = shim_text.replace(anchor, anchor + header + "\n" + HEADER_MARK + "\n", 1)
+if BODY_MARK not in shim_text:
+    anchor = "namespace {\n"
+    if shim_text.count(anchor) != 1: fail("shim namespace anchor must match exactly once")
+    # Function definitions must be outside namespace and extern-C. Insert before namespace.
+    shim_text = shim_text.replace(anchor, body + "\n" + BODY_MARK + "\n\n" + anchor, 1)
+# Exactly one call before first boot mount, under the existing kernel mutex.
+call = "    ORTInstallMemoryGovernor(); // operit_ios_ish_memory_governor_boot_v1\n"
+anchor = "    int err = mount_root(&realfs, vm->root_directory);\n"
+if call not in shim_text:
+    if shim_text.count(anchor) != 1: fail("kernel boot mount anchor must match exactly once")
+    shim_text = shim_text.replace(anchor, call + anchor, 1)
+# Default-on JIT before any guest kernel initialization; caller can still override earlier explicitly.
+setenv = '    setenv("ISH_JIT", "1", 1); // operit_ios_ish_jit_default_on_v1\n'
+anchor = "    pthread_mutex_lock(&g_kernel_mutex);\n"
+if setenv not in shim_text:
+    if shim_text.count(anchor) != 1: fail("kernel mutex anchor must match exactly once")
+    shim_text = shim_text.replace(anchor, setenv + anchor, 1)
+shim_dst.write_text(shim_text)
+if shim_dst.read_text() != shim_text: fail("failed to write patched shim")
 
 pbx = pbx_path.read_text()
 changes = [str(shim_dst.relative_to(root))]
+if not bridge_dst.is_file():
+    fail(f"Arm64TerminalBridge.mm missing after defect fixes: {bridge_dst}")
+if bridge_dst.is_file():
+    bridge = bridge_dst.read_text()
+    if BUDGET_MARK not in bridge:
+        old = "  config.resident_memory_limit = 512ULL * 1024 * 1024;"
+        if bridge.count(old) != 1: fail("Arm64TerminalBridge resident memory anchor must match exactly once")
+        include_anchor = "#include <unistd.h>\n"
+        if bridge.count(include_anchor) != 1: fail("Arm64TerminalBridge include anchor must match exactly once")
+        bridge = bridge.replace(include_anchor, include_anchor + "#include <os/proc.h>\n", 1)
+        bridge = bridge.replace(old, "  // This legacy API fallback is not the stage2 guest budget; iSH governor is the primary constraint.\n  uint64_t available = static_cast<uint64_t>(os_proc_available_memory());\n  config.resident_memory_limit = available >= 256ULL * 1024 * 1024\n      ? (available - available / 5) : 512ULL * 1024 * 1024; // " + BUDGET_MARK, 1)
+        bridge_dst.write_text(bridge)
+        changes.append(str(bridge_dst.relative_to(root)))
+    elif bridge.count(BUDGET_MARK) != 1:
+        fail("memory budget marker is not unique")
+    elif "#include <os/proc.h>" not in bridge or "os_proc_available_memory()" not in bridge:
+        fail("memory budget marker exists without os_proc budget implementation")
 
 # ------------------------------------------------------------- pbxproj part 1
 if SHIM_FILE_REF in pbx:
@@ -246,6 +299,9 @@ report = {
     "linked_library": "build-ish/lib/ios-arm64/libishcore.a",
     "shim": "apps/flutter/app/ios/Runner/ish_runtime_shim.mm",
     "legacy_liboperit_arm64_kept": True,
+    "memory_governor": True,
+    "jit_default": "ISH_JIT=1",
+    "memory_budget_fallback": "80% available; 512MiB floor below 256MiB; governor is primary",
     "ish_lib_present_at_patch_time": lib_path.is_file(),
 }
 (diagnostics / "ish-link-patch.json").write_text(json.dumps(report, indent=2) + "\n")
