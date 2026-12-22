@@ -5,11 +5,11 @@ on:
       source_ref:
         description: "'latest' = newest upstream tag (falls back to release, then main), or a tag/commit"
         required: false
-        default: 'latest'
+        default: 'v2.0.0-preview.53'
       build_number:
         description: 'CFBundleVersion (integer)'
         required: false
-        default: '94'
+        default: '116'
       buildkit_ref:
         description: 'Operit2-iOS build-kit ref (default: the ref this workflow runs on)'
         required: false
@@ -17,7 +17,7 @@ on:
       ish_engine:
         description: 'stage2-ish only: off = legacy ARM64 interpreter; build = also build OpenMinis/ish-arm64 xcframework and link it into Runner with the ort_arm64 shim'
         required: false
-        default: 'off'
+        default: 'build'
         type: choice
         options:
           - 'off'
@@ -40,7 +40,7 @@ jobs:
       - name: Resolve upstream ref
         run: |
           set -euo pipefail
-          REQ="${{ github.event.inputs.source_ref || 'latest' }}"
+          REQ="${{ github.event.inputs.source_ref || 'v2.0.0-preview.53' }}"
           if [ "$REQ" = "latest" ]; then
             REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
               https://api.github.com/repos/AAswordman/Operit2/releases/latest \
@@ -102,7 +102,7 @@ jobs:
       - name: Resolve upstream ref
         run: |
           set -euo pipefail
-          REQ="${{ github.event.inputs.source_ref || 'latest' }}"
+          REQ="${{ github.event.inputs.source_ref || 'v2.0.0-preview.53' }}"
           if [ "$REQ" = "latest" ]; then
             REQ=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
               https://api.github.com/repos/AAswordman/Operit2/releases/latest \
@@ -315,6 +315,11 @@ jobs:
           npm install --prefix .ci-tools/typescript --no-audit --no-fund typescript@5.9.3
           corepack enable
 
+      - name: Test selective Minis port
+        run: |
+          python3 .buildkit/scripts/test-selective-minis.py
+          swiftc -parse apps/flutter/app/ios/Shared/IncomingFileStore.swift
+
       - name: Generate Dart proxies
         run: cargo check --manifest-path core/crates/proxy/local/Cargo.toml --quiet
 
@@ -323,7 +328,14 @@ jobs:
         run: |
           python3 tools/build_scripts/build_flutter_ios.py \
             --skip-proxy-generation --skip-package \
-            --build-number ${{ github.event.inputs.build_number || '94' }} 2>&1 | tee diagnostics/ios.log
+            --build-number ${{ github.event.inputs.build_number || '116' }} 2>&1 | tee diagnostics/ios.log
+
+      - name: Verify actual app build number
+        run: |
+          ACTUAL=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' apps/flutter/app/build/ios/iphoneos/Runner.app/Info.plist)
+          EXPECTED="${{ github.event.inputs.build_number || '116' }}"
+          echo "App build: $ACTUAL; expected: $EXPECTED"
+          test "$ACTUAL" = "$EXPECTED"
 
       - name: Compatibility gate
         run: python3 .buildkit/scripts/validate-operit2-ios16.py apps/flutter/app/build/ios/iphoneos/Runner.app
@@ -371,7 +383,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BUILDKIT_REF: ${{ github.event.inputs.buildkit_ref || github.ref_name }}
-          ISH_ENGINE: ${{ github.event.inputs.ish_engine || 'off' }}
+          ISH_ENGINE: ${{ github.event.inputs.ish_engine || 'build' }}
         run: |
           set -euo pipefail
           TAG="operit2-complete-${GITHUB_RUN_ID}"
