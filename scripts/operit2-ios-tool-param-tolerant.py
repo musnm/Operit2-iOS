@@ -5,6 +5,7 @@
 2. Plugin bridge logs/ignores undeclared tool parameters.
 3. Standard terminal cwd "/" (or empty) means omitted -> default terminal dir;
    other illegal paths are still rejected.
+4. Add direct rootless/roothide shell candidates under /usr/bin.
 """
 from pathlib import Path
 
@@ -71,3 +72,28 @@ if cwd_marker not in ts:
     ts = ts.replace(old, new, 1)
     _terminal.write_text(ts)
 print("terminal cwd root tolerance applied:", _terminal.read_text().count(cwd_marker))
+
+
+# --- 4) Rootless/roothide direct shell candidates ---------------------------
+_term = root / "hosts/ios/src/terminal.rs"
+ts = _term.read_text()
+marker = "operit_ios_shell_direct_candidates"
+if marker not in ts:
+    old = """    fn candidateSystemShells() -> Vec<String> {
+        let mut shells = Vec::new();
+"""
+    new = """    fn candidateSystemShells() -> Vec<String> {
+        // operit_ios_shell_direct_candidates: rootless/roothide devices expose
+        // bootstrap binaries in /usr/bin directly while the /var/jb symlink
+        // chain may be invisible inside the app sandbox.
+        let mut shells = vec![
+            "/usr/bin/dash".to_string(),
+            "/usr/bin/bash".to_string(),
+            "/usr/bin/zsh".to_string(),
+        ];
+"""
+    if ts.count(old) != 1:
+        raise SystemExit(f"terminal candidateSystemShells anchor count={ts.count(old)}")
+    ts = ts.replace(old, new, 1)
+    _term.write_text(ts)
+print("direct shell candidates:", _term.read_text().count(marker))
