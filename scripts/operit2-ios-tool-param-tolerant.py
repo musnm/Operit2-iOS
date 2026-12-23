@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """operit_ios_tool_param_tolerant.
 
-The model sometimes sends parameters the plugin tool schema does not declare
-(e.g. `timeout` / `timeout_ms` for super_admin:terminal), and occasionally a
-value that is not plain JSON. Both used to kill the whole tool call:
-
-  1. JsExecutionRuntimeBridge.script.js threw
-     "Tool request contains a non-JSON value" for an `undefined` object value.
-     -> skip `undefined` keys on plain objects instead of throwing.
-  2. JsToolManager.rs threw "Unknown tool parameter: ...".
-     -> log and ignore the undeclared parameter, keep the call alive.
+1. JS snapshot ignores undefined values instead of failing a call.
+2. Plugin bridge logs/ignores undeclared tool parameters.
+3. Standard terminal cwd "/" (or empty) means omitted -> default terminal dir;
+   other illegal paths are still rejected.
 """
 from pathlib import Path
 
@@ -18,6 +13,7 @@ marker = "operit_ios_tool_param_tolerant"
 
 js = root / "core/crates/plugin/sdk/src/JsExecutionRuntimeBridge.script.js"
 rs = root / "core/crates/plugin/javascript-bridge/src/javascript/JsToolManager.rs"
+_terminal = root / "core/crates/tool/services/src/tools/defaultTool/standard/StandardTerminalTools.rs"
 
 # --- 1) JS runtime snapshot: ignore undefined object values -----------------
 s = js.read_text()
@@ -61,3 +57,17 @@ print(f"::warning::param-tolerant markers js={js_n} rs={rs_n}")
 print(f"tool parameter tolerance applied js={js_n} rs={rs_n}")
 if js_n < 1 or rs_n < 1:
     raise SystemExit(f"markers missing after patch: js={js_n} rs={rs_n}")
+
+# --- 3) Terminal tool: cwd "/" means default terminal directory -------------
+cwd_marker = "operit_ios_terminal_cwd_root_default"
+ts = _terminal.read_text()
+if cwd_marker not in ts:
+    old = '        let requested = cwd.or_else(|| base.as_ref().map(|_| "."));\n'
+    new = ('        // ' + cwd_marker + ': "/" is the terminal root, not a workspace-relative path.\n'
+           '        let cwd = cwd.filter(|path| { let trimmed = path.trim(); !trimmed.is_empty() && trimmed != "/" });\n'
+           + old)
+    if ts.count(old) != 1:
+        raise SystemExit(f"terminal cwd anchor count={ts.count(old)} in {_terminal}")
+    ts = ts.replace(old, new, 1)
+    _terminal.write_text(ts)
+print("terminal cwd root tolerance applied:", _terminal.read_text().count(cwd_marker))
