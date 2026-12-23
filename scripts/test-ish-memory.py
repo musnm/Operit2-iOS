@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test exact governor body with mocks; real SDK compilation remains mandatory."""
 from pathlib import Path
+import platform
 import subprocess
 import tempfile
 import shutil
@@ -95,8 +96,6 @@ int main(int argc,char**argv){
 def must(cmd):
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
-        # GitHub annotations keep the macOS-only compile/link error visible
-        # even when the raw job log exceeds the API response window.
         diagnostic = (result.stdout + result.stderr).strip()
         encoded = diagnostic.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
         print('::error::ish-memory fixture failed: ' + encoded[-1800:])
@@ -108,7 +107,11 @@ with tempfile.TemporaryDirectory(prefix='ish-memory-tests-') as temp:
     (d/'test.cpp').write_text(prefix+'\n'+body+'\n'+suffix)
     compiler=shutil.which('clang++')
     if not compiler: raise SystemExit('clang++ is required')
-    must([compiler,'-std=c++17','-fblocks',str(d/'test.cpp'),'-o',str(d/'test')])
+    compile_cmd=[compiler,'-std=c++17','-fblocks']
+    if platform.system() == 'Darwin':
+        sdk = must(['xcrun','--sdk','macosx','--show-sdk-path']).stdout.strip()
+        compile_cmd += ['-isysroot', sdk]
+    must(compile_cmd+[str(d/'test.cpp'),'-o',str(d/'test')])
     must([str(d/'test')])
     must([str(d/'test'),'no-timer'])
 print('Memory mocks passed. This is not an Apple SDK/device runtime test.')
