@@ -19,6 +19,7 @@ operit2-ios-globguard.py
 operit2-ios-roothide-jbroot-env.py
 fix-operit2-clipboard-button.py
 fix-operit2-terminal-env.py
+operit2-ios-native-shell-probe.py
 fix-operit2-device-surface.py
 operit2-ios-device-surface-hint-fix.py
 operit2-ios-terminal-close-idempotent.py
@@ -104,6 +105,7 @@ check_marker 'ORTRunBudget = 250000' apps/flutter/app/ios/Runner/Arm64TerminalBr
 check_marker 'std::min<uint64_t>(4096' hosts/common/operit-linux-runtime/backends/arm64/src/runtime/parallel.cpp
 check_marker 'platform-application' apps/flutter/app/ios/Runner/Runner.entitlements
 check_marker 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
+check_marker 'operit_ios_native_shell_probe_v2' hosts/ios/src/terminal.rs
 check_marker 'operit_ios_sandbox_stage1_profiles' core/crates/foundation/host-api/src/ProfileTerminalHost.rs
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/sdk/src/JsExecutionRuntimeBridge.script.js
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/javascript-bridge/src/javascript/JsToolManager.rs
