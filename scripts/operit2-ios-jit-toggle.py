@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Visible iSH JIT preference, default OFF.
 
-The preference only selects whether the iSH translator is attempted on the next
-kernel boot. Real JIT also needs the app to have been started through a JIT-
-capable launcher (e.g. RepoStore/TrollStore 'open with JIT'); without that it
-falls back to interpretation.
+Real JIT also needs the app to be started through a JIT-capable launcher; the
+preference only requests the translator attempt on the next kernel boot.
 """
 from pathlib import Path
 
@@ -23,7 +21,7 @@ for path in shims:
         raise SystemExit(f"shim include anchor count={s.count(inc)}")
     if "#import <Foundation/Foundation.h>" not in s:
         s = s.replace(inc, inc + "#import <Foundation/Foundation.h>\n", 1)
-    helper = """// operit_ios_ish_jit_toggle_v1: default OFF; the preference is only a request.
+    helper = """// operit_ios_ish_jit_toggle_v1: default OFF; preference is only a request.
 void ORTApplyJitPreference() {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     BOOL enabled = NO;
@@ -44,12 +42,13 @@ void ORTApplyJitPreference() {
 swift = root / "apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift"
 if swift.is_file():
     s = swift.read_text()
-    if "getIshJitEnabled" not in s:
+    if "operit_ios_ish_jit_toggle" not in s:
         anchor = "  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {\n"
         case = '    case "dataRescue":\n'
         if s.count(anchor) != 1 or s.count(case) != 1:
             raise SystemExit("Swift anchor mismatch")
-        helpers = """  private static let ishJitKey = "operit.ish.jit.enabled"
+        helpers = """  // operit_ios_ish_jit_toggle: persisted preference, default false.
+  private static let ishJitKey = "operit.ish.jit.enabled"
   private static func ishJitJson(_ e: Bool) -> String {
     return e ? "{\\"ok\\":true,\\"value\\":true}" : "{\\"ok\\":true,\\"value\\":false}"
   }
@@ -111,7 +110,7 @@ if dart.is_file():
       if (decoded is Map && decoded['ok'] == true && decoded['value'] is bool) {
         if (mounted) setState(() => _ishJitEnabled = decoded['value'] as bool);
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('iSH JIT 偏好已保存，重启 App 生效；普通启动仍会回退解释执行')),
+          const SnackBar(content: Text('iSH JIT 偏好已保存，重启 App 生效；普通启动仍回退解释执行')),
         );
       }
     } catch (_) {}
@@ -131,7 +130,6 @@ if dart.is_file():
   }
 
 """
-        # insert helpers just before the first class method after fields (use build anchor context)
         marker = "  /// Loads the saved profiles and host-registered editing capabilities together.\n"
         if s.count(marker) != 1:
             raise SystemExit("Dart method anchor mismatch")
