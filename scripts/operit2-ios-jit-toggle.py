@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Visible iSH JIT preference, default OFF.
-
-Real JIT also needs the app to be started through a JIT-capable launcher; the
-preference only requests the translator attempt on the next kernel boot.
-"""
+"""Visible iSH JIT preference, default OFF; plus opt-in memory governor gate."""
 from pathlib import Path
 
 root = Path.cwd()
 here = Path(__file__).resolve().parent
+
+# Make the runtime memory governor explicitly opt-in in the link patcher.
+# The boot-time page limit remains; the live sampler/brake only runs when
+# OPERIT_ISH_MEMORY_GOVERNOR=1, avoiding startup crashes in normal launches.
+link = here / "patch-ios-ish-link.py"
+if link.is_file():
+    t = link.read_text()
+    old = 'call = "    ORTInstallMemoryGovernor(); // operit_ios_ish_memory_governor_boot_v1\\n"'
+    new = 'call = \'    if (getenv("OPERIT_ISH_MEMORY_GOVERNOR") != NULL && strcmp(getenv("OPERIT_ISH_MEMORY_GOVERNOR"), "1") == 0) ORTInstallMemoryGovernor(); // operit_ios_ish_memory_governor_boot_v1\\n\''
+    if old in t:
+        link.write_text(t.replace(old, new, 1))
+        print("memory governor gated behind OPERIT_ISH_MEMORY_GOVERNOR=1")
+
 shims = [p for p in (here / "ish_runtime_shim.mm", root / "apps/flutter/app/ios/Runner/ish_runtime_shim.mm") if p.is_file()]
 if not shims:
     raise SystemExit("ish_runtime_shim.mm not found")
@@ -137,4 +146,4 @@ if dart.is_file():
         s = s.replace(build, "        if (defaultTargetPlatform == TargetPlatform.iOS) _ishJitSection(context),\n" + build, 1)
         dart.write_text(s)
 
-print("iSH JIT toggle patch applied (default OFF; status text clarifies JIT launch requirement)")
+print("iSH JIT toggle patch applied (default OFF; memory governor opt-in)")
