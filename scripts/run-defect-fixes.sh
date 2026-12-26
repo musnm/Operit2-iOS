@@ -39,9 +39,9 @@ operit2-ios-tool-feed-persist.py
 operit2-ios-tool-feed-history.py
 operit2-ios-tool-feed-disk.py
 operit2-ios-tool-live-wire.py
+operit2-ios-tool-feed-stale-running.py
 operit2-ios-tool-param-tolerant.py
 operit2-ios-selective-minis.py
-operit2-ios-jit-toggle.py
 "
 
 for s in $SCRIPTS; do
@@ -99,6 +99,9 @@ check_marker 'operit_ios_tool_feed_history' apps/flutter/app/lib/ui/features/cha
 check_marker 'operit_ios_tool_feed_disk' apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
 check_marker 'operit_ios_tool_feed_disk' apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeedBridge.dart
 check_marker 'operit_ios_tool_feed_disk' apps/flutter/app/lib/ui/main/components/DrawerContent.dart
+check_marker 'operit_ios_tool_feed_stale_running' apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolCallFeed.dart
+check_marker 'operit_ios_tool_feed_stale_running' apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolFeedPersistence.dart
+check_marker 'operit_ios_tool_feed_stale_running' apps/flutter/app/lib/ui/features/chat/components/workspace/execution/ToolLiveSheet.dart
 check_marker 'operit_ios_system_terminal_fix' hosts/common/operit-host-native-terminal/src/lib.rs
 check_marker 'operit_ios_sandbox_stage1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 check_marker 'execution_threads = 1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
@@ -113,8 +116,5 @@ check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/javascript-brid
 
 check_marker 'operit_ios_selective_cache_budget' core/crates/provider/services/src/chat/llmprovider/ClaudeProvider.rs
 check_marker 'operit_ios_selective_inbox_fallback' apps/flutter/app/ios/Shared/IncomingFileStore.swift
-check_marker 'operit_ios_ish_jit_toggle' apps/flutter/app/lib/ui/features/settings/workspace/TerminalProfilesSettings.dart
-check_marker 'operit_ios_ish_jit_toggle' apps/flutter/app/ios/Runner/AppleRuntimeChannel.swift
-check_marker 'operit_ios_ish_jit_toggle_v1' .buildkit/scripts/ish_runtime_shim.mm
 
 echo "All defect fixes applied and verified"
