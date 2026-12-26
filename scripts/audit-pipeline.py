@@ -18,23 +18,20 @@ SCRIPTS_DIR = ROOT / ".buildkit/scripts"
 SH = SCRIPTS_DIR / "run-defect-fixes.sh"
 
 SKIP = {
-    "patch-ios-ish-link.py": "independent conditional workflow step: ish_engine=build",
     "integrate-selective-minis.py": "one-shot build-kit integration, not an app patch",
     "test-selective-minis.py": "workflow regression-test step",
     "prepare-operit2-ios16.py": "workflow step: compatibility overlay",
     "validate-operit2-ios16.py": "workflow step: compatibility gate",
     "sign-operit2-appgroup.py": "workflow step: signing",
-    "patch-ios-ish-link.py": "workflow step: iSH link; conditional on ish_engine=build",
     "operit2-ios-terminal-system-profile.py": "invoked by operit2-ios-execution-overlay.py",
     "operit2-ios-build-error-dump.py": "diagnostics helper, not a patch",
     "add-operit2-pasteboard-reader.py": "superseded by paste-native swizzle",
     "operit2-ios-terminal-paste-direct.py": "superseded by paste-native swizzle",
-    # spec 2.4 (stage2-ish): retired with the self-written ARM64 interpreter;
-    # the stage2 engine is OpenMinis/ish-arm64 (see scripts/build-ish-xcframework.sh)
-    "operit2-ios-guest-memory-lite.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
-    "operit2-ios-guest-rlimit.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
-    "operit2-ios-guest-fork.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
-    "operit2-ios-guest-pump.py": "spec 2.4 retired: old ARM64 interpreter replaced by OpenMinis/ish-arm64",
+    # Retired legacy guest patches kept as reference; not wired into the build.
+    "operit2-ios-guest-memory-lite.py": "legacy guest patch kept for reference; not in current SCRIPTS",
+    "operit2-ios-guest-rlimit.py": "legacy guest patch kept for reference; not in current SCRIPTS",
+    "operit2-ios-guest-fork.py": "legacy guest patch kept for reference; not in current SCRIPTS",
+    "operit2-ios-guest-pump.py": "legacy guest patch kept for reference; not in current SCRIPTS",
 }
 
 
