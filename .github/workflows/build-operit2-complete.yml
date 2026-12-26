@@ -14,14 +14,6 @@ on:
         description: 'Operit2-iOS build-kit ref (default: the ref this workflow runs on)'
         required: false
         default: ''
-      ish_engine:
-        description: 'stage2-ish only: off = legacy ARM64 interpreter; build = also build OpenMinis/ish-arm64 xcframework and link it into Runner with the ort_arm64 shim'
-        required: false
-        default: 'build'
-        type: choice
-        options:
-          - 'off'
-          - 'build'
 permissions:
   contents: write
   actions: read
@@ -137,8 +129,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: musnm/Operit2-iOS
-          # stage2-ish: default to the ref this workflow runs on (main stays main,
-          # stage2-ish gets the stage2 build kit) unless buildkit_ref overrides it
+          # Default to the ref this workflow runs on unless buildkit_ref overrides it
           ref: ${{ github.event.inputs.buildkit_ref || github.ref_name }}
           path: .buildkit
           persist-credentials: false
@@ -152,17 +143,6 @@ jobs:
 
       - name: Apply defect fixes
         run: bash .buildkit/scripts/run-defect-fixes.sh
-
-      - name: Patch iOS project for iSH ARM64 runtime link (stage2)
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        run: |
-          set -euo pipefail
-          python3 .buildkit/scripts/patch-ios-ish-link.py 2>&1 | tee diagnostics/ish-link-patch.log
-          grep -q 'operit_ios_ish_memory_governor_header_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
-          grep -q 'operit_ios_ish_memory_governor_body_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
-          grep -q 'operit_ios_ish_memory_governor_boot_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
-          grep -q 'operit_ios_ish_jit_default_on_v1' apps/flutter/app/ios/Runner/ish_runtime_shim.mm
-          grep -q 'operit_ios_stage2_memory_budget_v1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 
       - name: Type-check the patched plugin package
         run: |
@@ -231,76 +211,8 @@ jobs:
           fi
           command -v ldid
 
-      # ---- stage2-ish: OpenMinis/ish-arm64 xcframework (spec 2.1/2.2) ------
-      # Builds the xcframework, then (when ish_engine=build) patch-ios-ish-link.py
-      # has already added libishcore.a, include paths, ldflags and the
-      # ish_runtime_shim.mm ort_arm64_* stubs to the Runner target.
-      - name: Cache iSH ARM64 meson build
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/operit2-ish-arm64/src
-            ~/.cache/operit2-ish-arm64/build
-          key: ish-arm64-8a61cd5d3a6e226d6a56cfd556123b8658225f69-${{ hashFiles('.buildkit/scripts/build-ish-xcframework.sh') }}
-          restore-keys: |
-            ish-arm64-8a61cd5d3a6e226d6a56cfd556123b8658225f69-
-
-      - name: Install meson for iSH ARM64 (stage2)
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        run: |
-          set -euo pipefail
-          if ! command -v meson >/dev/null 2>&1; then
-            brew install meson
-          fi
-          meson --version
-
-      - name: Validate iSH memory fixture
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        run: python3 .buildkit/scripts/test-ish-memory.py
-
-      - name: Validate iSH link fixture
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        run: python3 .buildkit/scripts/test-ish-integration.py
-
       - name: Parse IncomingFileStore Swift
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
         run: swiftc -parse apps/flutter/app/ios/Shared/IncomingFileStore.swift 2>&1 | tee diagnostics/swift-parse.log
-
-      - name: Build iSH ARM64 xcframework (stage2)
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        timeout-minutes: 90
-        env:
-          ISH_OUT_DIR: ${{ github.workspace }}/build-ish
-          ISH_DEPLOYMENT_TARGET: '16.0'
-          ISH_LOG_HANDLER: nslog
-          ISH_BUILD_SIMULATOR: '0'
-          ISH_JIT: '1'
-        run: |
-          set -euo pipefail
-          bash .buildkit/scripts/build-ish-xcframework.sh 2>&1 | tee diagnostics/ish-build.log
-          cat build-ish/ish-runtime.env
-          test -x /usr/bin/lipo
-          ls -la build-ish/lib/ios-arm64
-          test -s build-ish/lib/ios-arm64/libishcore.a
-          test -s build-ish/lib/ios-arm64/libish.a
-          test -s build-ish/lib/ios-arm64/libish_emu.a
-          test -s build-ish/lib/ios-arm64/libfakefs.a
-          test -f build-ish/include/app/ISHShellExecutor.h
-
-      - name: Upload iSH ARM64 xcframework (stage2)
-        if: ${{ github.event.inputs.ish_engine == 'build' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ish-arm64-xcframework-${{ github.run_id }}
-          path: |
-            build-ish/ISHCore.xcframework
-            build-ish/lib
-            build-ish/include
-            build-ish/ish-runtime.env
-            build-ish/manifest.json
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Restore V8 cache
         uses: actions/cache@v4
@@ -401,21 +313,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BUILDKIT_REF: ${{ github.event.inputs.buildkit_ref || github.ref_name }}
-          ISH_ENGINE: ${{ github.event.inputs.ish_engine || 'build' }}
         run: |
           set -euo pipefail
           TAG="operit2-complete-${GITHUB_RUN_ID}"
-          # stage2-ish: releases built off main are pre-releases on that branch
+          # Releases built off main are pre-releases on that branch
           PRE=""
           if [ "$BUILDKIT_REF" != "main" ]; then PRE="--prerelease"; fi
-          if [ "$ISH_ENGINE" = "build" ]; then
-            ENGINE_NOTE="stage2 ish-arm64 xcframework built and linked into Runner via the ort_arm64 shim (artifact ish-arm64-xcframework-${GITHUB_RUN_ID})."
-          else
-            ENGINE_NOTE="engine: legacy built-in ARM64 interpreter."
-          fi
           gh release create "$TAG" ipa-output/* --repo "$GH_REPO" --target "$BUILDKIT_REF" $PRE \
             --title "Operit2 iOS16 complete (${GITHUB_RUN_ID})" \
-            --notes "iOS 16.0 · upstream ${OPERIT_SOURCE_REF} · buildkit ${BUILDKIT_REF}. ${ENGINE_NOTE} Fixes: Presentation V1 injection (no red screen); paste handles images; execution feed per session; system /bin/sh terminal; App Group. Spec 2.4: guest memory-lite/rlimit/fork/pump patches retired on stage2-ish."
+            --notes "iOS 16.0 · upstream ${OPERIT_SOURCE_REF} · buildkit ${BUILDKIT_REF}. Engine: legacy built-in ARM64 interpreter. Fixes: Presentation V1 injection (no red screen); paste handles images; execution feed per session; system /bin/sh terminal; App Group."
 
       - name: Upload diagnostics
         if: always()
