@@ -18,20 +18,11 @@ SCRIPTS_DIR = ROOT / ".buildkit/scripts"
 SH = SCRIPTS_DIR / "run-defect-fixes.sh"
 
 SKIP = {
-    "integrate-selective-minis.py": "one-shot build-kit integration, not an app patch",
     "test-selective-minis.py": "workflow regression-test step",
     "prepare-operit2-ios16.py": "workflow step: compatibility overlay",
     "validate-operit2-ios16.py": "workflow step: compatibility gate",
     "sign-operit2-appgroup.py": "workflow step: signing",
     "operit2-ios-terminal-system-profile.py": "invoked by operit2-ios-execution-overlay.py",
-    "operit2-ios-build-error-dump.py": "diagnostics helper, not a patch",
-    "add-operit2-pasteboard-reader.py": "superseded by paste-native swizzle",
-    "operit2-ios-terminal-paste-direct.py": "superseded by paste-native swizzle",
-    # Retired legacy guest patches kept as reference; not wired into the build.
-    "operit2-ios-guest-memory-lite.py": "legacy guest patch kept for reference; not in current SCRIPTS",
-    "operit2-ios-guest-rlimit.py": "legacy guest patch kept for reference; not in current SCRIPTS",
-    "operit2-ios-guest-fork.py": "legacy guest patch kept for reference; not in current SCRIPTS",
-    "operit2-ios-guest-pump.py": "legacy guest patch kept for reference; not in current SCRIPTS",
 }
 
 
