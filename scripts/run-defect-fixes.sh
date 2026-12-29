@@ -30,6 +30,7 @@ operit2-ios-presentation.py
 operit2-ios-execution-overlay.py
 operit2-ios-sandbox-stage1.py
 operit2-ios-sandbox-stage1-fix.py
+operit2-ios-legacy-memory-budget.py
 operit2-ios-paste-native.py
 operit2-ios-tool-feed.py
 operit2-ios-tool-sheet.py
@@ -111,6 +112,7 @@ check_marker 'platform-application' apps/flutter/app/ios/Runner/Runner.entitleme
 check_marker 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
 check_marker 'operit_ios_native_shell_probe_v2' hosts/ios/src/terminal.rs
 check_marker 'operit_ios_sandbox_stage1_profiles' core/crates/foundation/host-api/src/ProfileTerminalHost.rs
+check_marker 'operit_ios_legacy_memory_budget_v1' apps/flutter/app/ios/Runner/Arm64TerminalBridge.mm
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/sdk/src/JsExecutionRuntimeBridge.script.js
 check_marker 'operit_ios_tool_param_tolerant' core/crates/plugin/javascript-bridge/src/javascript/JsToolManager.rs
 
