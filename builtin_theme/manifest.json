@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "app.operit.theme.stepbackstyle",
+  "version": "1.0.0",
+  "supported_platforms": ["android", "ios", "ohos", "windows", "macos", "linux", "web"],
+  "api_version": "2.0.0",
+  "display_name": {
+    "zh": "步步清风",
+    "en": "Step Back Style"
+  },
+  "description": {
+    "zh": "内置聊天外观模板：暗色主题、九宫格气泡、毛玻璃输入栏与自定义背景。",
+    "en": "Built-in chat appearance template: dark mode, nine-patch bubbles, liquid-glass composer and a custom background."
+  },
+  "author": [
+    "musnm"
+  ],
+  "enabled_by_default": false,
+  "themes": [
+    {
+      "id": "step_back_style",
+      "path": "templates/step_back_style/theme.json",
+      "preview": "templates/step_back_style/preview.png",
+      "files": [
+        {
+          "path": "theme.json",
+          "mediaType": "application/json"
+        },
+        {
+          "path": "preview.png",
+          "mediaType": "image/png"
+        },
+        {
+          "path": "assets/images/background.png",
+          "mediaType": "image/png"
+        },
+        {
+          "path": "assets/images/bubble_user.png",
+          "mediaType": "image/png"
+        },
+        {
+          "path": "assets/images/bubble_ai.png",
+          "mediaType": "image/png"
+        }
+      ]
+    }
+  ]
+}
