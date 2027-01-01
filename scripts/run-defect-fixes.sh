@@ -10,6 +10,7 @@ OPTIONAL="operit2-ios-roothide-jbroot-env.py operit2-ios-terminal-close-idempote
 
 # Order matters: installers first, then patches that edit the installed files.
 SCRIPTS="
+install-builtin-theme.py
 fix-operit2-ui-defects.py
 fix-operit2-hook-timeout.py
 fix-operit2-paste-ios.py
@@ -53,7 +54,7 @@ for s in $SCRIPTS; do
     continue
   fi
   tail -40 "$log" || true
-  if echo " $OPTIONAL " | grep -q " $s "; then
+  if echo " $OPTIONAL " | grep -q " $s"; then
     echo "::warning::optional patch skipped: $s"
     echo "::endgroup::"
     continue
@@ -120,5 +121,11 @@ grep -q 'platform-application' apps/flutter/app/ios/Runner/Runner.entitlements
 grep -q 'CFFIXED_USER_HOME' hosts/ios/src/terminal.rs
 grep -q 'operit_ios_sandbox_stage1_profiles' \
   core/crates/foundation/host-api/src/ProfileTerminalHost.rs
+
+# Built-in chat appearance theme package assertions.
+test -f plugins/packages/buildin/stepback_theme/manifest.json
+grep -q 'app.operit.theme.stepbackstyle' plugins/packages/buildin/stepback_theme/manifest.json
+test -f plugins/packages/buildin/stepback_theme/templates/step_back_style/theme.json
+test -f plugins/packages/buildin/stepback_theme/templates/step_back_style/preview.png
 
 echo "All defect fixes applied and verified"
